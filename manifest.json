@@ -1,0 +1,34 @@
+{
+  "name": "חמ״ל פינויים - מקלט שידור אופטי",
+  "short_name": "מקלט חמ״ל",
+  "description": "סורק ומקלט שידור אופטי לניהול מטענים חריגים בסביבה מנותקת",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0284c7",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "css/app_icon_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "css/app_icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "index.html",
+      "name": "קובץ נתוני פינוי חמ״ל",
+      "accept": {
+        "application/x-evac": [".evac"],
+        "text/html": [".html", ".evac.html"]
+      }
+    }
+  ]
+}
