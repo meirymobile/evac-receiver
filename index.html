@@ -1004,7 +1004,7 @@
             <span class="app-icon">📡</span>
             <div>
                 <div class="app-title">מקלט שידור אופטי</div>
-                <div class="app-subtitle">מערכת פינויים v3.1 | מקלט לא מקוון</div>
+                <div class="app-subtitle">מערכת פינויים v3.2 | מקלט לא מקוון</div>
             </div>
         </div>
         <div class="header-actions">
@@ -1099,7 +1099,7 @@
                 </button>
                 <label class="btn-ctrl" style="margin: 0; cursor: pointer;">
                     📂 פתח קובץ (.evac / .html)
-                    <input type="file" id="evacFileInput" accept=".evac,.html,.json" style="display: none;" onchange="App.onEvacFileSelected(this)">
+                    <input type="file" id="evacFileInput" accept=".txt,.evac,.html,.json" style="display: none;" onchange="App.onEvacFileSelected(this)">
                 </label>
                 <label class="btn-ctrl" style="margin: 0; cursor: pointer;">
                     📷 סרוק תמונה
@@ -1121,15 +1121,15 @@
 
             <!-- Sticky Actions Card -->
             <div class="results-actions-card">
-                <button type="button" class="btn-save-file" onclick="App.saveFileToDevice()">
-                    💾 שמור קובץ במכשיר (Excel/CSV)
+                <button type="button" class="btn-save-file" onclick="App.exportSafeTxtAudit(true)">
+                    📄 שתף / שמור קובץ ביקורת מאובטח (.txt)
                 </button>
                 <div class="results-sub-actions">
-                    <button type="button" class="btn-action-pill" onclick="App.shareViaWhatsAppExcel()">
-                        📤 שתף אקסל + תמונות
+                    <button type="button" class="btn-action-pill" onclick="App.exportSafeTxtAudit(false)">
+                        📝 TXT ללא תמונות
                     </button>
-                    <button type="button" class="btn-action-pill" onclick="App.exportPortableBundle()">
-                        📦 שתף קובץ פינוי (.evac.html)
+                    <button type="button" class="btn-action-pill" onclick="App.saveFileToDevice()">
+                        💾 שמור CSV
                     </button>
                     <button type="button" class="btn-action-pill" onclick="App.copyFullText()">
                         📋 העתק טקסט
@@ -11770,7 +11770,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             '<div class="saved-empty-actions">' +
                                 '<button type="button" class="saved-btn-open" onclick="App.startNewScan()">📷 סרוק פינוי חדש</button>' +
                                 '<label class="saved-btn-sec" style="display:block; text-align:center; cursor:pointer;">📂 פתח קובץ פינוי (.evac.html)' +
-                                    '<input type="file" accept=".evac,.html,.json" style="display:none;" onchange="App.onEvacFileSelected(this)">' +
+                                    '<input type="file" accept=".txt,.evac,.html,.json" style="display:none;" onchange="App.onEvacFileSelected(this)">' +
                                 '</label>' +
                             '</div>' +
                         '</div>';
@@ -11811,8 +11811,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             '<div class="saved-progress-track"><div class="saved-progress-fill" style="width:' + stats.pct + '%;"></div></div>' +
                             '<div class="saved-card-actions">' +
                                 '<button type="button" class="saved-btn-open" onclick="App.openSavedEvacuation(\'' + keyEsc + '\')">' + (isSent ? '👁️ פתח / ערוך' : '🔍 המשך ביקורת') + '</button>' +
-                                '<button type="button" class="saved-btn-sec" onclick="App.quickExportSaved(\'' + keyEsc + '\', \'html\')" title="ייצוא קובץ .evac.html">📦 שלח</button>' +
-                                '<button type="button" class="saved-btn-sec" onclick="App.quickExportSaved(\'' + keyEsc + '\', \'zip\')" title="שיתוף אקסל + תמונות">📤 ZIP</button>' +
+                                '<button type="button" class="saved-btn-sec" onclick="App.quickExportSaved(\'' + keyEsc + '\', \'txt\')" title="ייצוא קובץ ביקורת נקי (.txt)">📄 שלח TXT</button>' +
+                                '<button type="button" class="saved-btn-sec" onclick="App.quickExportSaved(\'' + keyEsc + '\', \'txt_nophotos\')" title="ייצוא TXT טקסט בלבד ללא תמונות">📝 ללא תמונות</button>' +
                                 '<button type="button" class="saved-btn-del" onclick="App.deleteSavedEvacuation(\'' + keyEsc + '\')" title="מחק מהמכשיר">🗑️</button>' +
                             '</div>' +
                         '</div>';
@@ -11835,8 +11835,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 for (var i = 0; i < savedEvacsList.length; i++) {
                     if (savedEvacsList[i].storageKey === storageKey) {
                         parsedData = JSON.parse(JSON.stringify(savedEvacsList[i]));
-                        if (mode === "zip") shareViaWhatsAppExcel();
-                        else exportPortableBundle();
+                        if (mode === "txt_nophotos") exportSafeTxtAudit(false);
+                        else if (mode === "zip") shareViaWhatsAppExcel();
+                        else if (mode === "html") exportPortableBundle();
+                        else exportSafeTxtAudit(true);
                         return;
                     }
                 }
@@ -12691,6 +12693,242 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
 
             /**
+             * Sanitizes any plain-text audit field to contain ZERO special/HTML/script characters
+             * so strict mail gateways, DLP, CDR and AV systems never flag or quarantine the .txt file.
+             */
+            function cleanSafeTxtField(val) {
+                if (val === undefined || val === null) return "";
+                return String(val)
+                    .replace(/[\r\n\t]+/g, " ")
+                    .replace(/[<>{}\[\]()"'`;|&$%~^*?!#=\\+]/g, " ")
+                    .replace(/\s{2,}/g, " ")
+                    .trim();
+            }
+
+            /**
+             * Converts a JPEG DataURL or Base64 string to pure alphanumeric+dash+underscore Base64url lines
+             * (ZERO +, /, = or data: URI prefixes).
+             */
+            function encodePhotoToCleanLines(rawPhoto) {
+                if (!rawPhoto) return [];
+                var b64 = String(rawPhoto);
+                var commaIdx = b64.indexOf(",");
+                if (commaIdx !== -1) b64 = b64.substring(commaIdx + 1);
+                var b64u = b64.replace(/[^A-Za-z0-9+/]/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+                var out = [];
+                for (var i = 0; i < b64u.length; i += 76) {
+                    out.push(b64u.substring(i, i + 76));
+                }
+                return out;
+            }
+
+            function buildSafeTxtAuditContent(data, includePhotos) {
+                var lines = [];
+                var now = new Date();
+                var dd = ("0" + now.getDate()).slice(-2);
+                var mm = ("0" + (now.getMonth() + 1)).slice(-2);
+                var hh = ("0" + now.getHours()).slice(-2);
+                var mi = ("0" + now.getMinutes()).slice(-2);
+                var expAt = dd + "/" + mm + "/" + now.getFullYear() + " " + hh + ":" + mi;
+
+                lines.push("EVAC_AUDIT_FORMAT: 1");
+                lines.push("EVAC_ID: " + cleanSafeTxtField(data.evacId || ""));
+                lines.push("EVAC_GUID: " + cleanSafeTxtField(data.evacGuid || ""));
+                lines.push("SITE: " + cleanSafeTxtField(data.site || ""));
+                lines.push("DATE: " + cleanSafeTxtField(data.date || ""));
+                lines.push("EXPORTED_AT: " + expAt);
+                lines.push("INCLUDE_PHOTOS: " + (includePhotos ? "1" : "0"));
+
+                var topics = data.topics || [];
+                for (var t = 0; t < topics.length; t++) {
+                    var top = topics[t];
+                    lines.push("BEGIN_TOPIC");
+                    lines.push("NAME: " + cleanSafeTxtField(top.name || ""));
+                    lines.push("APPROVED: " + (top.isApproved ? "1" : "0"));
+                    var instr = cleanSafeTxtField(top.instructions || "");
+                    if (instr) lines.push("INSTRUCTIONS: " + instr);
+
+                    var cargoes = top.cargoes || [];
+                    for (var c = 0; c < cargoes.length; c++) {
+                        var item = cargoes[c];
+                        lines.push("BEGIN_ITEM");
+                        lines.push("ROW: " + cleanSafeTxtField(item.row || "0"));
+                        lines.push("WAYBILL: " + cleanSafeTxtField(item.waybill || ""));
+                        lines.push("NOTE: " + cleanSafeTxtField(item.comment || ""));
+                        if (includePhotos && item.photo) {
+                            var pLines = encodePhotoToCleanLines(item.photo);
+                            if (pLines.length > 0) {
+                                lines.push("BEGIN_PHOTO");
+                                for (var pi = 0; pi < pLines.length; pi++) lines.push(pLines[pi]);
+                                lines.push("END_PHOTO");
+                            }
+                        }
+                        lines.push("END_ITEM");
+                    }
+                    lines.push("END_TOPIC");
+                }
+
+                if (includePhotos && data.generalPhotos && data.generalPhotos.length > 0) {
+                    for (var gp = 0; gp < data.generalPhotos.length; gp++) {
+                        var gpLines = encodePhotoToCleanLines(data.generalPhotos[gp]);
+                        if (gpLines.length > 0) {
+                            lines.push("BEGIN_GENERAL_PHOTO");
+                            for (var gi = 0; gi < gpLines.length; gi++) lines.push(gpLines[gi]);
+                            lines.push("END_GENERAL_PHOTO");
+                        }
+                    }
+                }
+
+                lines.push("END_AUDIT");
+                return lines.join("\r\n");
+            }
+
+            function parseSafeTxtAuditContent(rawText) {
+                if (!rawText) return null;
+                var cleanRaw = String(rawText).replace(/^\uFEFF/, "");
+                var lines = cleanRaw.split(/\r?\n/);
+                var isValidHeader = false;
+                for (var h = 0; h < Math.min(lines.length, 5); h++) {
+                    if (lines[h].trim() === "EVAC_AUDIT_FORMAT: 1") {
+                        isValidHeader = true;
+                        break;
+                    }
+                }
+                if (!isValidHeader) return null;
+
+                var out = { evacId: "", evacGuid: "", site: "", date: "", totalExceptions: 0, topics: [], generalPhotos: [] };
+                var curTopic = null;
+                var curItem = null;
+                var photoMode = ""; // "item" or "general"
+                var photoBuf = [];
+
+                function decodeCleanB64uToDataUri(buf) {
+                    var joined = buf.join("").replace(/[^A-Za-z0-9\-_]/g, "");
+                    if (!joined) return "";
+                    var std = joined.replace(/-/g, "+").replace(/_/g, "/");
+                    while (std.length % 4 !== 0) std += "=";
+                    return "data:image/jpeg;base64," + std;
+                }
+
+                for (var i = 0; i < lines.length; i++) {
+                    var ln = lines[i].trim();
+                    if (!ln) continue;
+
+                    if (photoMode === "item") {
+                        if (ln === "END_PHOTO") {
+                            if (curItem && photoBuf.length > 0) curItem.photo = decodeCleanB64uToDataUri(photoBuf);
+                            photoMode = "";
+                            photoBuf = [];
+                        } else if (/^[A-Za-z0-9\-_]+$/.test(ln)) {
+                            photoBuf.push(ln);
+                        }
+                        continue;
+                    }
+                    if (photoMode === "general") {
+                        if (ln === "END_GENERAL_PHOTO") {
+                            if (photoBuf.length > 0) out.generalPhotos.push(decodeCleanB64uToDataUri(photoBuf));
+                            photoMode = "";
+                            photoBuf = [];
+                        } else if (/^[A-Za-z0-9\-_]+$/.test(ln)) {
+                            photoBuf.push(ln);
+                        }
+                        continue;
+                    }
+
+                    if (ln === "BEGIN_TOPIC") {
+                        curTopic = { name: "", isApproved: false, instructions: "", cargoes: [] };
+                    } else if (ln === "END_TOPIC") {
+                        if (curTopic) out.topics.push(curTopic);
+                        curTopic = null;
+                    } else if (ln === "BEGIN_ITEM") {
+                        curItem = { row: "", waybill: "", comment: "", photo: "" };
+                    } else if (ln === "END_ITEM") {
+                        if (curTopic && curItem) {
+                            curTopic.cargoes.push(curItem);
+                            out.totalExceptions++;
+                        }
+                        curItem = null;
+                    } else if (ln === "BEGIN_PHOTO") {
+                        photoMode = "item";
+                        photoBuf = [];
+                    } else if (ln === "BEGIN_GENERAL_PHOTO") {
+                        photoMode = "general";
+                        photoBuf = [];
+                    } else if (ln === "END_AUDIT") {
+                        break;
+                    } else {
+                        var colonPos = ln.indexOf(":");
+                        if (colonPos === -1) continue;
+                        var key = ln.substring(0, colonPos).trim().toUpperCase();
+                        var val = ln.substring(colonPos + 1).trim();
+                        if (curItem) {
+                            if (key === "ROW") curItem.row = val;
+                            else if (key === "WAYBILL") curItem.waybill = val;
+                            else if (key === "NOTE") curItem.comment = val;
+                        } else if (curTopic) {
+                            if (key === "NAME") curTopic.name = val;
+                            else if (key === "APPROVED") curTopic.isApproved = (val === "1" || val.toLowerCase() === "true");
+                            else if (key === "INSTRUCTIONS") curTopic.instructions = val;
+                        } else {
+                            if (key === "EVAC_ID") out.evacId = val;
+                            else if (key === "EVAC_GUID") out.evacGuid = val;
+                            else if (key === "SITE") out.site = val;
+                            else if (key === "DATE") out.date = val;
+                        }
+                    }
+                }
+                return out;
+            }
+
+            /**
+             * Primary security-friendly export: generates a clean plain-text .txt audit file
+             * with zero special/HTML/script characters so DLP & mail gateways never block it.
+             */
+            function exportSafeTxtAudit(includePhotos) {
+                if (!parsedData) {
+                    showToast("אין נתונים לייצוא");
+                    return;
+                }
+                var withPhotos = (includePhotos !== false);
+                var txtContent = buildSafeTxtAuditContent(parsedData, withPhotos);
+                var now = new Date();
+                var stamp = now.getFullYear() + ("0" + (now.getMonth() + 1)).slice(-2) + ("0" + now.getDate()).slice(-2) + "_" + ("0" + now.getHours()).slice(-2) + ("0" + now.getMinutes()).slice(-2);
+                var cleanId = String(parsedData.evacId || "0").replace(/[^0-9A-Za-z]/g, "") || "0";
+                var fileName = "EVAC_AUDIT_" + cleanId + "_" + stamp + (withPhotos ? "" : "_TEXTONLY") + ".txt";
+
+                var txtBlob = new Blob([txtContent], { type: "text/plain;charset=utf-8" });
+
+                function onExportDone(msg) {
+                    persistCurrentEvac(true, function() {
+                        if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
+                    });
+                    showToast(msg);
+                }
+
+                if (navigator.share && navigator.canShare) {
+                    try {
+                        var txtFile = new File([txtBlob], fileName, { type: "text/plain" });
+                        if (navigator.canShare({ files: [txtFile] })) {
+                            navigator.share({
+                                files: [txtFile],
+                                title: "EVAC AUDIT " + cleanId,
+                                text: "קובץ ביקורת פינוי " + cleanId + " בפורמט טקסט מאובטח"
+                            }).then(function() {
+                                onExportDone("✅ קובץ ה-TXT שותף והפינוי סומן כנשלח!");
+                            }).catch(function() {
+                                downloadBlob(txtBlob, fileName);
+                                onExportDone("✅ קובץ ה-TXT נשמר במכשיר והפינוי סומן כנשלח!");
+                            });
+                            return;
+                        }
+                    } catch(eSh) {}
+                }
+
+                downloadBlob(txtBlob, fileName);
+                onExportDone("✅ קובץ ביקורת מאובטח (" + fileName + ") נשמר והפינוי סומן כנשלח!");
+            }
+
+            /**
              * Exports a portable all-in-one .evac.html bundle that auto-loads in any browser.
              */
             function exportPortableBundle() {
@@ -12757,7 +12995,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var reader = new FileReader();
                 reader.onload = function(e) {
                     var content = e.target.result;
-                    // Check if it is HTML with preloadedEvacData
+                    // 1. Check clean plain-text .txt audit format first
+                    var parsedTxt = parseSafeTxtAuditContent(content);
+                    if (parsedTxt && parsedTxt.topics) {
+                        ingestIncomingEvacData(parsedTxt, "📂 קובץ ביקורת TXT נטען ונשמר בנייד!");
+                        return;
+                    }
+                    // 2. Check if it is HTML with preloadedEvacData
                     var match = content.match(new RegExp('<script id="preloadedEvacData" type="application/json">([\\s\\S]*?)<\/' + 'script>'));
                     if (match && match[1]) {
                         try {
@@ -12980,6 +13224,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 onEvacFileSelected: onEvacFileSelected,
                 resetScan: resetScan,
                 saveFileToDevice: saveFileToDevice,
+                exportSafeTxtAudit: exportSafeTxtAudit,
                 shareViaWhatsAppExcel: shareViaWhatsAppExcel,
                 exportPortableBundle: exportPortableBundle,
                 copyFullText: copyFullText,
