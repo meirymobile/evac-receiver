@@ -2,12 +2,15 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="utf-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#0284c7">
     <link rel="manifest" href="manifest.json">
-    <title>מקלט שידור אופטי - חמ״ל פינויים</title>
+    <title>מקלט שידור אופטי - מערכת פינויים</title>
     <style>
         :root {
             --bg-body: #0f172a;
@@ -706,7 +709,7 @@
         /* Toast Feedback */
         .toast {
             position: fixed;
-            bottom: 24px;
+            bottom: 84px;
             left: 50%;
             transform: translateX(-50%) translateY(100px);
             background: #0f172a;
@@ -721,8 +724,276 @@
             opacity: 0;
             transition: all 0.3s ease;
             pointer-events: none;
+            white-space: nowrap;
+            max-width: 92vw;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+        /* Option 1: Saved Evacuations Hub & Bottom Navigation */
+        .main-container { padding-bottom: 86px !important; }
+
+        #viewSavedList { display: none; }
+        .saved-hub-hero {
+            background: var(--bg-card);
+            border: 1px solid var(--border-main);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+            box-shadow: var(--shadow-card);
+        }
+        .saved-hub-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .saved-hub-title { font-size: 16px; font-weight: 800; color: var(--text-primary); }
+        .saved-hub-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+        .saved-hub-kpis {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .saved-kpi-pill {
+            flex: 1;
+            min-width: 96px;
+            background: var(--bg-card-header);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 8px 10px;
+            text-align: center;
+        }
+        .saved-kpi-num { font-size: 18px; font-weight: 800; color: var(--accent-sky); line-height: 1.1; }
+        .saved-kpi-num.green { color: var(--accent-green); }
+        .saved-kpi-num.amber { color: #f59e0b; }
+        .saved-kpi-lbl { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+        .saved-filter-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .saved-filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+        .saved-filter-btn {
+            padding: 5px 11px;
+            border-radius: 999px;
+            border: 1px solid var(--border-main);
+            background: var(--bg-card-header);
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .saved-filter-btn.active {
+            background: var(--accent-sky);
+            border-color: var(--accent-sky);
+            color: #ffffff;
+        }
+        .btn-clear-sent {
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            background: rgba(239, 68, 68, 0.1);
+            color: #f87171;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .saved-evac-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-main);
+            border-right: 4px solid #f59e0b;
+            border-radius: 14px;
+            padding: 13px 14px;
+            margin-bottom: 10px;
+            box-shadow: var(--shadow-card);
+        }
+        .saved-evac-card.sent { border-right-color: var(--accent-green); }
+        .saved-card-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .saved-card-title { font-size: 15px; font-weight: 800; color: var(--text-primary); }
+        .saved-card-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+        .saved-status-badge {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .saved-status-badge.in-progress {
+            background: rgba(245, 158, 11, 0.16);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+        }
+        body.light-mode .saved-status-badge.in-progress { color: #b45309; background: #fef3c7; }
+        .saved-status-badge.sent {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+        }
+        body.light-mode .saved-status-badge.sent { color: #047857; background: #d1fae5; }
+
+        .saved-card-stats {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin: 6px 0 8px 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .saved-progress-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--bg-card-header);
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        .saved-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #0284c7, #10b981);
+            transition: width 0.25s ease;
+        }
+        .saved-card-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .saved-btn-open {
+            flex: 2;
+            min-width: 120px;
+            padding: 8px 12px;
+            border-radius: 9px;
+            border: none;
+            background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .saved-btn-sec {
+            flex: 1;
+            min-width: 72px;
+            padding: 8px 8px;
+            border-radius: 9px;
+            border: 1px solid var(--border-main);
+            background: var(--bg-card-header);
+            color: var(--text-primary);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .saved-btn-del {
+            padding: 8px 11px;
+            border-radius: 9px;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            background: rgba(239, 68, 68, 0.1);
+            color: #f87171;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .saved-empty-state {
+            background: var(--bg-card);
+            border: 1.5px dashed var(--border-main);
+            border-radius: 16px;
+            padding: 28px 18px;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+        .saved-empty-icon { font-size: 42px; margin-bottom: 8px; }
+        .saved-empty-title { font-size: 16px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px; }
+        .saved-empty-desc { font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
+        .saved-empty-actions { display: flex; flex-direction: column; gap: 8px; max-width: 280px; margin: 0 auto; }
+
+        .results-back-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-main);
+            border-radius: 10px;
+        }
+        .btn-back-list {
+            background: var(--bg-card-header);
+            color: var(--accent-sky);
+            border: 1px solid var(--border-main);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .autosave-pill {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--accent-green);
+        }
+
+        /* Sticky Bottom Navigation Bar */
+        .bottom-nav-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--bg-header);
+            border-top: 1px solid var(--border-main);
+            display: flex;
+            z-index: 200;
+            padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)) 10px;
+            gap: 8px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.22);
+        }
+        .bottom-nav-btn {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 10px 8px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 13.5px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .bottom-nav-btn.active {
+            background: rgba(56, 189, 248, 0.16);
+            border-color: rgba(56, 189, 248, 0.45);
+            color: var(--accent-sky);
+        }
+        .nav-count-badge {
+            display: inline-block;
+            min-width: 20px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: var(--accent-sky);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -733,10 +1004,13 @@
             <span class="app-icon">📡</span>
             <div>
                 <div class="app-title">מקלט שידור אופטי</div>
-                <div class="app-subtitle">חמ״ל פינויים | מקלט לא מקוון (Offline)</div>
+                <div class="app-subtitle">מערכת פינויים v3.1 | מקלט לא מקוון</div>
             </div>
         </div>
         <div class="header-actions">
+            <button type="button" class="btn-theme-toggle" id="btnForceUpdate" onclick="App.forceReloadLatest()" style="display: none;" title="בדוק וטען גרסה עדכנית">
+                🔄
+            </button>
             <button type="button" class="btn-theme-toggle" id="btnThemeToggle" onclick="App.toggleTheme()">
                 ☀️ יום
             </button>
@@ -750,8 +1024,44 @@
     <!-- Main Container -->
     <main class="main-container">
 
+        <!-- VIEW 0: SAVED EVACUATIONS HUB (OPTION 1 HOME) -->
+        <section id="viewSavedList">
+            <div class="saved-hub-hero">
+                <div class="saved-hub-top">
+                    <div>
+                        <div class="saved-hub-title">📋 תיק פינויים שמורים בנייד</div>
+                        <div class="saved-hub-sub">נשמר מקומית במכשיר (אופליין מלא) — כל צילום והערה נשמרים אוטומטית עד לשליחה</div>
+                    </div>
+                </div>
+                <div class="saved-hub-kpis">
+                    <div class="saved-kpi-pill">
+                        <div class="saved-kpi-num amber" id="kpiSavedInProgress">0</div>
+                        <div class="saved-kpi-lbl">🟡 בביקורת</div>
+                    </div>
+                    <div class="saved-kpi-pill">
+                        <div class="saved-kpi-num green" id="kpiSavedSent">0</div>
+                        <div class="saved-kpi-lbl">🟢 נשלחו</div>
+                    </div>
+                    <div class="saved-kpi-pill">
+                        <div class="saved-kpi-num" id="kpiSavedPhotos">0</div>
+                        <div class="saved-kpi-lbl">📸 תמונות</div>
+                    </div>
+                </div>
+                <div class="saved-filter-row">
+                    <div class="saved-filter-pills">
+                        <button type="button" class="saved-filter-btn active" id="btnSavedFilt_all" onclick="App.setSavedFilter('all')">הכל</button>
+                        <button type="button" class="saved-filter-btn" id="btnSavedFilt_in_progress" onclick="App.setSavedFilter('in_progress')">🟡 בביקורת</button>
+                        <button type="button" class="saved-filter-btn" id="btnSavedFilt_sent" onclick="App.setSavedFilter('sent')">🟢 נשלחו</button>
+                    </div>
+                    <button type="button" class="btn-clear-sent" id="btnClearSentEvacs" style="display: none;" onclick="App.clearSentEvacuations()">🧹 נקה שנשלחו</button>
+                </div>
+            </div>
+
+            <div id="savedEvacsListContainer"></div>
+        </section>
+
         <!-- VIEW 1: SCANNER -->
-        <section id="viewScanner">
+        <section id="viewScanner" style="display: none;">
             <div class="scanner-card">
                 <div class="viewport-wrapper" onclick="App.onViewportClick()">
                     <video id="scannerVideo" playsinline></video>
@@ -803,6 +1113,12 @@
 
         <!-- VIEW 2: RESULTS -->
         <section id="viewResults">
+            <!-- Top Back & Auto-Save Status Strip -->
+            <div class="results-back-bar">
+                <button type="button" class="btn-back-list" onclick="App.showSavedListView()">← חזרה לרשימת הפינויים</button>
+                <span id="lblResultsAutoSave" class="autosave-pill">💾 נשמר אוטומטית בנייד</span>
+            </div>
+
             <!-- Sticky Actions Card -->
             <div class="results-actions-card">
                 <button type="button" class="btn-save-file" onclick="App.saveFileToDevice()">
@@ -904,6 +1220,17 @@
 
     <!-- Toast Feedback -->
     <div id="toast" class="toast">הודעה</div>
+
+    <!-- Sticky Bottom Navigation Bar (Option 1) -->
+    <nav id="bottomNavBar" class="bottom-nav-bar">
+        <button type="button" id="navBtnSaved" class="bottom-nav-btn active" onclick="App.showSavedListView()">
+            <span>📋 פינויים שמורים</span>
+            <span id="navSavedCountBadge" class="nav-count-badge">0</span>
+        </button>
+        <button type="button" id="navBtnNewScan" class="bottom-nav-btn" onclick="App.startNewScan()">
+            <span>➕ פינוי חדש (סריקה)</span>
+        </button>
+    </nav>
 
     <!-- Embedded jsQR Library -->
     <script>
@@ -11049,6 +11376,527 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             var assembledPayload = null;
             var parsedData = null;
 
+            // Persistent Saved Evacuations Hub State (Option 1)
+            var savedEvacsList = [];
+            var savedFilterMode = "all"; // 'all' | 'in_progress' | 'sent'
+
+            // =================================================================
+            // Persistent Local Storage Engine (IndexedDB + localStorage fallback)
+            // =================================================================
+            var EvacStorage = (function() {
+                var DB_NAME = "EvacMobileReceiverDB";
+                var DB_VER = 1;
+                var STORE_NAME = "evacuations";
+                var LS_FALLBACK_KEY = "evac_mobile_saved_v1";
+                var dbInstance = null;
+                var useFallback = false;
+
+                function openDb(cb) {
+                    if (useFallback) { cb(null); return; }
+                    if (dbInstance) { cb(dbInstance); return; }
+                    if (typeof window.indexedDB === "undefined") {
+                        useFallback = true;
+                        cb(null);
+                        return;
+                    }
+                    try {
+                        var req = window.indexedDB.open(DB_NAME, DB_VER);
+                        req.onupgradeneeded = function(e) {
+                            var db = e.target.result;
+                            if (!db.objectStoreNames.contains(STORE_NAME)) {
+                                db.createObjectStore(STORE_NAME, { keyPath: "storageKey" });
+                            }
+                        };
+                        req.onsuccess = function(e) {
+                            dbInstance = e.target.result;
+                            cb(dbInstance);
+                        };
+                        req.onerror = function() {
+                            useFallback = true;
+                            cb(null);
+                        };
+                    } catch (eIdb) {
+                        useFallback = true;
+                        cb(null);
+                    }
+                }
+
+                function lsReadAll() {
+                    try {
+                        var raw = localStorage.getItem(LS_FALLBACK_KEY);
+                        var parsed = raw ? JSON.parse(raw) : [];
+                        return Array.isArray(parsed) ? parsed : [];
+                    } catch (e) { return []; }
+                }
+
+                function lsWriteAll(arr) {
+                    try {
+                        localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(arr || []));
+                        return true;
+                    } catch (e) { return false; }
+                }
+
+                function getAll(cb) {
+                    openDb(function(db) {
+                        if (!db) { cb(lsReadAll()); return; }
+                        try {
+                            var tx = db.transaction(STORE_NAME, "readonly");
+                            var store = tx.objectStore(STORE_NAME);
+                            var req = store.getAll();
+                            req.onsuccess = function() { cb(req.result || []); };
+                            req.onerror = function() { cb(lsReadAll()); };
+                        } catch (e) { cb(lsReadAll()); }
+                    });
+                }
+
+                function put(record, cb) {
+                    if (!record || !record.storageKey) { if (cb) cb(false); return; }
+                    openDb(function(db) {
+                        if (!db) {
+                            var list = lsReadAll();
+                            var found = false;
+                            for (var i = 0; i < list.length; i++) {
+                                if (list[i].storageKey === record.storageKey) { list[i] = record; found = true; break; }
+                            }
+                            if (!found) list.push(record);
+                            var ok = lsWriteAll(list);
+                            if (cb) cb(ok);
+                            return;
+                        }
+                        try {
+                            var tx = db.transaction(STORE_NAME, "readwrite");
+                            var store = tx.objectStore(STORE_NAME);
+                            store.put(record);
+                            tx.oncomplete = function() { if (cb) cb(true); };
+                            tx.onerror = function() { if (cb) cb(false); };
+                        } catch (e) { if (cb) cb(false); }
+                    });
+                }
+
+                function remove(key, cb) {
+                    if (!key) { if (cb) cb(false); return; }
+                    openDb(function(db) {
+                        if (!db) {
+                            var list = lsReadAll().filter(function(x) { return x.storageKey !== key; });
+                            lsWriteAll(list);
+                            if (cb) cb(true);
+                            return;
+                        }
+                        try {
+                            var tx = db.transaction(STORE_NAME, "readwrite");
+                            tx.objectStore(STORE_NAME).delete(key);
+                            tx.oncomplete = function() { if (cb) cb(true); };
+                            tx.onerror = function() { if (cb) cb(false); };
+                        } catch (e) { if (cb) cb(false); }
+                    });
+                }
+
+                return { getAll: getAll, put: put, remove: remove };
+            })();
+
+            function buildStorageKey(data) {
+                if (!data) return "LOCAL_" + (new Date().getTime());
+                if (data.storageKey) return String(data.storageKey);
+                if (data.evacGuid && String(data.evacGuid).trim()) return "GUID_" + String(data.evacGuid).trim();
+                if (data.evacId && String(data.evacId).trim()) return "EVAC_" + String(data.evacId).trim();
+                return "LOCAL_" + (new Date().getTime());
+            }
+
+            function findSavedByKeyOrMeta(data) {
+                if (!data) return null;
+                var targetKey = buildStorageKey(data);
+                var gLow = data.evacGuid ? String(data.evacGuid).trim().toLowerCase() : "";
+                var idStr = data.evacId ? String(data.evacId).trim() : "";
+                for (var i = 0; i < savedEvacsList.length; i++) {
+                    var item = savedEvacsList[i];
+                    if (item.storageKey === targetKey) return item;
+                    if (gLow && item.evacGuid && String(item.evacGuid).trim().toLowerCase() === gLow) return item;
+                    if (idStr && item.evacId && String(item.evacId).trim() === idStr) return item;
+                }
+                return null;
+            }
+
+            function mergeEvacData(incoming, existing) {
+                if (!existing) return incoming;
+                var merged = JSON.parse(JSON.stringify(incoming));
+                merged.storageKey = existing.storageKey;
+                merged.createdAt = existing.createdAt || new Date().toISOString();
+                merged.status = existing.status || "in_progress";
+                merged.sentAt = existing.sentAt || null;
+
+                // Preserve existing general photos
+                var genSet = {};
+                var combinedGen = [];
+                var oldGen = existing.generalPhotos || [];
+                var newGen = incoming.generalPhotos || [];
+                for (var g1 = 0; g1 < oldGen.length; g1++) {
+                    if (oldGen[g1] && !genSet[oldGen[g1]]) { genSet[oldGen[g1]] = true; combinedGen.push(oldGen[g1]); }
+                }
+                for (var g2 = 0; g2 < newGen.length; g2++) {
+                    if (newGen[g2] && !genSet[newGen[g2]]) { genSet[newGen[g2]] = true; combinedGen.push(newGen[g2]); }
+                }
+                merged.generalPhotos = combinedGen;
+
+                // Index existing cargoes by waybill + existing topic approvals by topic name
+                var oldCargoByWb = {};
+                var oldTopicApproved = {};
+                var oldTopics = existing.topics || [];
+                for (var ot = 0; ot < oldTopics.length; ot++) {
+                    var oTop = oldTopics[ot];
+                    if (oTop.name && oTop.isApproved) oldTopicApproved[String(oTop.name).toLowerCase()] = true;
+                    var oCargoes = oTop.cargoes || [];
+                    for (var oc = 0; oc < oCargoes.length; oc++) {
+                        var wbKey = String(oCargoes[oc].waybill || "").trim().toLowerCase();
+                        if (wbKey) oldCargoByWb[wbKey] = oCargoes[oc];
+                    }
+                }
+
+                for (var nt = 0; nt < (merged.topics || []).length; nt++) {
+                    var nTop = merged.topics[nt];
+                    if (nTop.name && oldTopicApproved[String(nTop.name).toLowerCase()]) {
+                        nTop.isApproved = true;
+                    }
+                    var nCargoes = nTop.cargoes || [];
+                    for (var nc = 0; nc < nCargoes.length; nc++) {
+                        var wbNew = String(nCargoes[nc].waybill || "").trim().toLowerCase();
+                        if (wbNew && oldCargoByWb[wbNew]) {
+                            var prevC = oldCargoByWb[wbNew];
+                            if (prevC.photo && !nCargoes[nc].photo) nCargoes[nc].photo = prevC.photo;
+                            if (prevC.isCustomComment && prevC.comment) {
+                                nCargoes[nc].comment = prevC.comment;
+                                nCargoes[nc].isCustomComment = true;
+                            }
+                        }
+                    }
+                }
+                return merged;
+            }
+
+            function compressPhotoDataUrl(rawDataUrl, maxDim, quality, callback) {
+                var lim = maxDim || 1280;
+                var q = quality || 0.72;
+                try {
+                    var img = new Image();
+                    img.onload = function() {
+                        try {
+                            var w = img.width || 0;
+                            var h = img.height || 0;
+                            if (!w || !h) { callback(rawDataUrl); return; }
+                            if (w > lim || h > lim) {
+                                if (w >= h) {
+                                    h = Math.round(h * (lim / w));
+                                    w = lim;
+                                } else {
+                                    w = Math.round(w * (lim / h));
+                                    h = lim;
+                                }
+                            }
+                            var c = document.createElement("canvas");
+                            c.width = w;
+                            c.height = h;
+                            var cCtx = c.getContext("2d");
+                            cCtx.drawImage(img, 0, 0, w, h);
+                            var compressed = c.toDataURL("image/jpeg", q);
+                            callback((compressed && compressed.length < rawDataUrl.length) ? compressed : rawDataUrl);
+                        } catch (eC) {
+                            callback(rawDataUrl);
+                        }
+                    };
+                    img.onerror = function() { callback(rawDataUrl); };
+                    img.src = rawDataUrl;
+                } catch (eWrap) {
+                    callback(rawDataUrl);
+                }
+            }
+
+            function updateBottomNavActive(tab) {
+                var bSaved = document.getElementById("navBtnSaved");
+                var bScan = document.getElementById("navBtnNewScan");
+                if (bSaved) bSaved.className = "bottom-nav-btn" + (tab === "saved" ? " active" : "");
+                if (bScan) bScan.className = "bottom-nav-btn" + (tab === "scan" ? " active" : "");
+            }
+
+            function updateSavedCountBadge() {
+                var badge = document.getElementById("navSavedCountBadge");
+                if (badge) badge.innerText = String(savedEvacsList.length);
+            }
+
+            function persistCurrentEvac(markSent, cb) {
+                if (!parsedData) { if (cb) cb(false); return; }
+                parsedData.storageKey = buildStorageKey(parsedData);
+                var nowIso = new Date().toISOString();
+                if (!parsedData.createdAt) parsedData.createdAt = nowIso;
+                parsedData.updatedAt = nowIso;
+                if (markSent === true) {
+                    parsedData.status = "sent";
+                    parsedData.sentAt = nowIso;
+                } else if (!parsedData.status) {
+                    parsedData.status = "in_progress";
+                }
+
+                EvacStorage.put(parsedData, function(ok) {
+                    // Sync in-memory list
+                    var found = false;
+                    for (var i = 0; i < savedEvacsList.length; i++) {
+                        if (savedEvacsList[i].storageKey === parsedData.storageKey) {
+                            savedEvacsList[i] = JSON.parse(JSON.stringify(parsedData));
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) savedEvacsList.push(JSON.parse(JSON.stringify(parsedData)));
+                    updateSavedCountBadge();
+
+                    var lblAuto = document.getElementById("lblResultsAutoSave");
+                    if (lblAuto) {
+                        lblAuto.innerText = (parsedData.status === "sent") ? "🟢 נשלח למערכת • שמור כגיבוי" : "💾 נשמר אוטומטית בנייד";
+                    }
+                    if (cb) cb(ok);
+                });
+            }
+
+            function refreshSavedListFromStorage(cb) {
+                EvacStorage.getAll(function(list) {
+                    savedEvacsList = Array.isArray(list) ? list : [];
+                    updateSavedCountBadge();
+                    if (cb) cb(savedEvacsList);
+                });
+            }
+
+            function computeEvacCardStats(ev) {
+                var topics = ev.topics || [];
+                var totalTopics = topics.length;
+                var approvedTopics = 0;
+                var totalCargoes = 0;
+                var commentedCargoes = 0;
+                var itemPhotos = 0;
+                for (var t = 0; t < topics.length; t++) {
+                    if (topics[t].isApproved) approvedTopics++;
+                    var cs = topics[t].cargoes || [];
+                    totalCargoes += cs.length;
+                    for (var c = 0; c < cs.length; c++) {
+                        if (cs[c].isCustomComment && cs[c].comment) commentedCargoes++;
+                        if (cs[c].photo) itemPhotos++;
+                    }
+                }
+                var totalPhotos = itemPhotos + ((ev.generalPhotos || []).length);
+                var pct = totalTopics > 0 ? Math.round((approvedTopics / totalTopics) * 100) : 0;
+                return {
+                    totalTopics: totalTopics,
+                    approvedTopics: approvedTopics,
+                    totalCargoes: totalCargoes || ev.totalExceptions || 0,
+                    commentedCargoes: commentedCargoes,
+                    totalPhotos: totalPhotos,
+                    pct: pct
+                };
+            }
+
+            function formatShortTime(isoStr) {
+                if (!isoStr) return "";
+                try {
+                    var d = new Date(isoStr);
+                    if (isNaN(d.getTime())) return "";
+                    var dd = ("0" + d.getDate()).slice(-2);
+                    var mm = ("0" + (d.getMonth() + 1)).slice(-2);
+                    var hh = ("0" + d.getHours()).slice(-2);
+                    var mi = ("0" + d.getMinutes()).slice(-2);
+                    return dd + "/" + mm + " " + hh + ":" + mi;
+                } catch (e) { return ""; }
+            }
+
+            function showSavedListView() {
+                stopCamera();
+                document.getElementById("viewScanner").style.display = "none";
+                document.getElementById("viewResults").style.display = "none";
+                document.getElementById("viewSavedList").style.display = "block";
+                updateBottomNavActive("saved");
+                updateStatus(false, "מוכן");
+                refreshSavedListFromStorage(function() {
+                    renderSavedEvacsList();
+                });
+            }
+
+            function setSavedFilter(mode) {
+                savedFilterMode = mode || "all";
+                var modes = ["all", "in_progress", "sent"];
+                for (var i = 0; i < modes.length; i++) {
+                    var b = document.getElementById("btnSavedFilt_" + modes[i]);
+                    if (b) b.className = "saved-filter-btn" + (modes[i] === savedFilterMode ? " active" : "");
+                }
+                renderSavedEvacsList();
+            }
+
+            function renderSavedEvacsList() {
+                var host = document.getElementById("savedEvacsListContainer");
+                if (!host) return;
+
+                var inProgCnt = 0;
+                var sentCnt = 0;
+                var totalPhotosAll = 0;
+                for (var k = 0; k < savedEvacsList.length; k++) {
+                    if (savedEvacsList[k].status === "sent") sentCnt++;
+                    else inProgCnt++;
+                    totalPhotosAll += computeEvacCardStats(savedEvacsList[k]).totalPhotos;
+                }
+
+                var elIn = document.getElementById("kpiSavedInProgress");
+                var elSent = document.getElementById("kpiSavedSent");
+                var elPh = document.getElementById("kpiSavedPhotos");
+                var btnClr = document.getElementById("btnClearSentEvacs");
+                if (elIn) elIn.innerText = String(inProgCnt);
+                if (elSent) elSent.innerText = String(sentCnt);
+                if (elPh) elPh.innerText = String(totalPhotosAll);
+                if (btnClr) btnClr.style.display = (sentCnt > 0) ? "inline-block" : "none";
+
+                var sorted = savedEvacsList.slice(0).sort(function(a, b) {
+                    var aSent = (a.status === "sent") ? 1 : 0;
+                    var bSent = (b.status === "sent") ? 1 : 0;
+                    if (aSent !== bSent) return aSent - bSent;
+                    return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+                });
+
+                var filtered = [];
+                for (var i = 0; i < sorted.length; i++) {
+                    var st = (sorted[i].status === "sent") ? "sent" : "in_progress";
+                    if (savedFilterMode === "all" || savedFilterMode === st) filtered.push(sorted[i]);
+                }
+
+                if (savedEvacsList.length === 0) {
+                    host.innerHTML = '' +
+                        '<div class="saved-empty-state">' +
+                            '<div class="saved-empty-icon">📦</div>' +
+                            '<div class="saved-empty-title">אין עדיין פינויים שמורים בנייד</div>' +
+                            '<div class="saved-empty-desc">סרוק ברקוד QR ממסך המערכת או פתח קובץ <code>.evac.html</code> — כל פינוי יישמר אוטומטית כאן עם כל התמונות וההערות עד לשליחה.</div>' +
+                            '<div class="saved-empty-actions">' +
+                                '<button type="button" class="saved-btn-open" onclick="App.startNewScan()">📷 סרוק פינוי חדש</button>' +
+                                '<label class="saved-btn-sec" style="display:block; text-align:center; cursor:pointer;">📂 פתח קובץ פינוי (.evac.html)' +
+                                    '<input type="file" accept=".evac,.html,.json" style="display:none;" onchange="App.onEvacFileSelected(this)">' +
+                                '</label>' +
+                            '</div>' +
+                        '</div>';
+                    return;
+                }
+
+                if (filtered.length === 0) {
+                    host.innerHTML = '<div class="saved-empty-state"><div class="saved-empty-desc" style="margin:0;">אין פינויים התואמים לסינון שנבחר.</div></div>';
+                    return;
+                }
+
+                var html = "";
+                for (var j = 0; j < filtered.length; j++) {
+                    var ev = filtered[j];
+                    var isSent = (ev.status === "sent");
+                    var stats = computeEvacCardStats(ev);
+                    var keyEsc = escapeHtml(String(ev.storageKey).replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+                    var updStr = formatShortTime(ev.updatedAt);
+
+                    html += '' +
+                        '<div class="saved-evac-card' + (isSent ? ' sent' : '') + '">' +
+                            '<div class="saved-card-head">' +
+                                '<div>' +
+                                    '<div class="saved-card-title">פינוי #' + escapeHtml(ev.evacId || "-") + ' — ' + escapeHtml(ev.site || "כללי") + '</div>' +
+                                    '<div class="saved-card-meta">📅 ' + escapeHtml(ev.date || "-") +
+                                        (ev.evacGuid ? (' • <span style="font-family:monospace;">' + escapeHtml(ev.evacGuid) + '</span>') : '') +
+                                        (updStr ? (' • עודכן ' + escapeHtml(updStr)) : '') +
+                                    '</div>' +
+                                '</div>' +
+                                '<span class="saved-status-badge ' + (isSent ? 'sent' : 'in-progress') + '">' + (isSent ? '🟢 נשלח למערכת' : '🟡 בביקורת') + '</span>' +
+                            '</div>' +
+                            '<div class="saved-card-stats">' +
+                                '<span>📦 ' + stats.totalCargoes + ' חריגים</span>' +
+                                '<span>✔️ ' + stats.approvedTopics + '/' + stats.totalTopics + ' נושאים</span>' +
+                                '<span>💬 ' + stats.commentedCargoes + ' הערות</span>' +
+                                '<span>📸 ' + stats.totalPhotos + ' תמונות</span>' +
+                            '</div>' +
+                            '<div class="saved-progress-track"><div class="saved-progress-fill" style="width:' + stats.pct + '%;"></div></div>' +
+                            '<div class="saved-card-actions">' +
+                                '<button type="button" class="saved-btn-open" onclick="App.openSavedEvacuation(\'' + keyEsc + '\')">' + (isSent ? '👁️ פתח / ערוך' : '🔍 המשך ביקורת') + '</button>' +
+                                '<button type="button" class="saved-btn-sec" onclick="App.quickExportSaved(\'' + keyEsc + '\', \'html\')" title="ייצוא קובץ .evac.html">📦 שלח</button>' +
+                                '<button type="button" class="saved-btn-sec" onclick="App.quickExportSaved(\'' + keyEsc + '\', \'zip\')" title="שיתוף אקסל + תמונות">📤 ZIP</button>' +
+                                '<button type="button" class="saved-btn-del" onclick="App.deleteSavedEvacuation(\'' + keyEsc + '\')" title="מחק מהמכשיר">🗑️</button>' +
+                            '</div>' +
+                        '</div>';
+                }
+                host.innerHTML = html;
+            }
+
+            function openSavedEvacuation(storageKey) {
+                for (var i = 0; i < savedEvacsList.length; i++) {
+                    if (savedEvacsList[i].storageKey === storageKey) {
+                        parsedData = JSON.parse(JSON.stringify(savedEvacsList[i]));
+                        renderResultsScreen();
+                        return;
+                    }
+                }
+                showToast("הפינוי לא נמצא במכשיר");
+            }
+
+            function quickExportSaved(storageKey, mode) {
+                for (var i = 0; i < savedEvacsList.length; i++) {
+                    if (savedEvacsList[i].storageKey === storageKey) {
+                        parsedData = JSON.parse(JSON.stringify(savedEvacsList[i]));
+                        if (mode === "zip") shareViaWhatsAppExcel();
+                        else exportPortableBundle();
+                        return;
+                    }
+                }
+            }
+
+            function deleteSavedEvacuation(storageKey) {
+                if (!confirm("למחוק את הפינוי השמור והתמונות שלו מהנייד?")) return;
+                EvacStorage.remove(storageKey, function() {
+                    if (parsedData && parsedData.storageKey === storageKey) parsedData = null;
+                    refreshSavedListFromStorage(function() {
+                        renderSavedEvacsList();
+                        showToast("🗑️ הפינוי נמחק מהמכשיר");
+                    });
+                });
+            }
+
+            function clearSentEvacuations() {
+                var toRemove = savedEvacsList.filter(function(ev) { return ev.status === "sent"; });
+                if (toRemove.length === 0) return;
+                if (!confirm("למחוק מהמכשיר " + toRemove.length + " פינויים שכבר נשלחו למערכת?")) return;
+                var remaining = toRemove.length;
+                for (var i = 0; i < toRemove.length; i++) {
+                    EvacStorage.remove(toRemove[i].storageKey, function() {
+                        remaining--;
+                        if (remaining <= 0) {
+                            refreshSavedListFromStorage(function() {
+                                renderSavedEvacsList();
+                                showToast("🧹 נוקו כל הפינויים שנשלחו");
+                            });
+                        }
+                    });
+                }
+            }
+
+            function ingestIncomingEvacData(incomingData, toastMsg) {
+                var existing = findSavedByKeyOrMeta(incomingData);
+                if (existing) {
+                    var keepExisting = confirm(
+                        "פינוי #" + (incomingData.evacId || "-") + " (" + (incomingData.site || "") + ") כבר שמור בנייד!\n\n" +
+                        "לחץ 'אישור' כדי למזג ולשמור את כל התמונות וההערות שכבר צילמת.\n" +
+                        "לחץ 'ביטול' כדי להחליף בסריקה חדשה מאפס."
+                    );
+                    if (keepExisting) {
+                        parsedData = mergeEvacData(incomingData, existing);
+                    } else {
+                        parsedData = incomingData;
+                        parsedData.storageKey = existing.storageKey;
+                        parsedData.status = "in_progress";
+                    }
+                } else {
+                    parsedData = incomingData;
+                    parsedData.storageKey = buildStorageKey(parsedData);
+                    parsedData.status = parsedData.status || "in_progress";
+                }
+                persistCurrentEvac(false, function() {
+                    renderResultsScreen();
+                    if (toastMsg) showToast(toastMsg);
+                });
+            }
+
             // Note Editing State
             var editingTopicIdx = -1;
             var editingCargoIdx = -1;
@@ -11067,21 +11915,31 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 initTheme();
                 initFileHandling();
 
-                // Check if this HTML contains preloaded data (.evac.html portable package)
-                var preloadedScript = document.getElementById("preloadedEvacData");
-                if (preloadedScript && preloadedScript.textContent.trim()) {
-                    try {
-                        var preData = JSON.parse(preloadedScript.textContent.trim());
-                        if (preData && preData.topics) {
-                            parsedData = preData;
-                            renderResultsScreen();
-                            showToast("📂 חבילת הפינוי נטענה בהצלחה!");
-                            return;
-                        }
-                    } catch(ePre){}
-                }
+                // Show 1-tap cache-busting refresh button ONLY when opened via web link (hidden in local file:// Air-Gap)
+                try {
+                    if (window.location && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+                        var btnUpd = document.getElementById("btnForceUpdate");
+                        if (btnUpd) btnUpd.style.display = "inline-flex";
+                    }
+                } catch(eProto) {}
 
-                startCamera();
+                // Load persisted evacuations from IndexedDB first, then decide initial screen
+                refreshSavedListFromStorage(function() {
+                    // Check if this HTML contains preloaded data (.evac.html portable package)
+                    var preloadedScript = document.getElementById("preloadedEvacData");
+                    if (preloadedScript && preloadedScript.textContent.trim()) {
+                        try {
+                            var preData = JSON.parse(preloadedScript.textContent.trim());
+                            if (preData && preData.topics) {
+                                ingestIncomingEvacData(preData, "📂 חבילת הפינוי נטענה ונשמרה בנייד!");
+                                return;
+                            }
+                        } catch(ePre){}
+                    }
+
+                    // Option 1 Home: open Saved Evacuations Hub directly!
+                    showSavedListView();
+                });
             }
 
             function initTheme() {
@@ -11099,6 +11957,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (!isScanning) {
                     var fi = document.getElementById("fileInput");
                     if (fi) fi.click();
+                }
+            }
+
+            function forceReloadLatest() {
+                if (window.location && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+                    window.location.replace(window.location.pathname + "?v=" + (new Date().getTime()));
+                } else {
+                    window.location.reload();
                 }
             }
 
@@ -11235,7 +12101,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     return;
                 }
 
-                if (rawText.indexOf("EVAC|") === 0) {
+                if (rawText.indexOf("EVAC|") === 0 || rawText.indexOf("EVAC2|") === 0) {
                     processChunk(1, 1, rawText);
                     return;
                 }
@@ -11308,15 +12174,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 playSuccessChime();
 
                 parsePayload(assembledPayload);
-                renderResultsScreen();
-
-                showToast("✅ השידור נקלט בהצלחה במלואו!");
+                ingestIncomingEvacData(parsedData, "✅ השידור נקלט ונשמר אוטומטית בנייד!");
             }
 
             function parsePayload(text) {
                 var lines = text.split("\n");
                 parsedData = {
                     evacId: "",
+                    evacGuid: "",
                     site: "",
                     date: "",
                     totalExceptions: 0,
@@ -11325,6 +12190,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 };
 
                 var currentTopic = null;
+                var isCompactV2 = false;
+                var topicByIdx = {};
 
                 for (var i = 0; i < lines.length; i++) {
                     var line = lines[i].trim();
@@ -11333,35 +12200,63 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var parts = line.split("|");
                     var type = parts[0];
 
-                    if (type === "EVAC") {
+                    if (type === "EVAC" || type === "EVAC2") {
+                        isCompactV2 = (type === "EVAC2");
                         parsedData.evacId = parts[1] || "";
                         parsedData.site = parts[2] || "";
                         parsedData.date = parts[3] || "";
                         parsedData.totalExceptions = parseInt(parts[4] || "0", 10);
+                        parsedData.evacGuid = parts[5] || "";
                     } else if (type === "T") {
-                        currentTopic = {
-                            name: parts[1] || "סיווג חריג",
-                            instructions: parts[2] || "",
-                            isApproved: false,
-                            cargoes: []
-                        };
-                        parsedData.topics.push(currentTopic);
-                    } else if (type === "C") {
-                        if (!currentTopic) {
+                        if (isCompactV2) {
+                            var tIdxKey = parts[1] || String(parsedData.topics.length);
                             currentTopic = {
-                                name: "כללי / ללא סיווג",
-                                instructions: "",
+                                name: parts[2] || "סיווג חריג",
+                                instructions: parts[3] || "",
+                                isApproved: false,
+                                cargoes: []
+                            };
+                            topicByIdx[tIdxKey] = currentTopic;
+                            parsedData.topics.push(currentTopic);
+                        } else {
+                            currentTopic = {
+                                name: parts[1] || "סיווג חריג",
+                                instructions: parts[2] || "",
                                 isApproved: false,
                                 cargoes: []
                             };
                             parsedData.topics.push(currentTopic);
                         }
-                        currentTopic.cargoes.push({
-                            row: parts[1] || "",
-                            waybill: parts[2] || "",
-                            comment: parts[3] || "",
-                            photo: null
-                        });
+                    } else if (type === "C") {
+                        var targetTopic = currentTopic;
+                        if (isCompactV2) {
+                            targetTopic = topicByIdx[parts[1]] || currentTopic;
+                        }
+                        if (!targetTopic) {
+                            targetTopic = {
+                                name: "כללי / ללא סיווג",
+                                instructions: "",
+                                isApproved: false,
+                                cargoes: []
+                            };
+                            parsedData.topics.push(targetTopic);
+                            currentTopic = targetTopic;
+                        }
+                        if (isCompactV2) {
+                            targetTopic.cargoes.push({
+                                row: parts[2] || "",
+                                waybill: parts[3] || "",
+                                comment: parts[4] || "",
+                                photo: null
+                            });
+                        } else {
+                            targetTopic.cargoes.push({
+                                row: parts[1] || "",
+                                waybill: parts[2] || "",
+                                comment: parts[3] || "",
+                                photo: null
+                            });
+                        }
                     }
                 }
 
@@ -11375,13 +12270,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
 
             function renderResultsScreen() {
+                stopCamera();
+                document.getElementById("viewSavedList").style.display = "none";
                 document.getElementById("viewScanner").style.display = "none";
                 document.getElementById("viewResults").style.display = "block";
+                updateBottomNavActive("saved");
 
                 document.getElementById("resEvacTitle").innerText = "פינוי #" + (parsedData.evacId || "-");
                 document.getElementById("resSiteName").innerText = parsedData.site || "-";
                 document.getElementById("resEvacDate").innerText = parsedData.date || "-";
                 document.getElementById("resTotalBadge").innerText = parsedData.totalExceptions + " מטענים חריגים";
+
+                var lblAuto = document.getElementById("lblResultsAutoSave");
+                if (lblAuto) {
+                    lblAuto.innerText = (parsedData.status === "sent") ? "🟢 נשלח למערכת • שמור כגיבוי" : "💾 נשמר אוטומטית בנייד";
+                }
 
                 renderGeneralPhotosGallery();
                 renderTopics(parsedData.topics);
@@ -11414,10 +12317,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var file = input.files[0];
                 var reader = new FileReader();
                 reader.onload = function(e) {
-                    if (!parsedData.generalPhotos) parsedData.generalPhotos = [];
-                    parsedData.generalPhotos.push(e.target.result);
-                    renderGeneralPhotosGallery();
-                    showToast("📸 תמונה כללית צורפה בהצלחה!");
+                    compressPhotoDataUrl(e.target.result, 1280, 0.72, function(finalDataUrl) {
+                        if (!parsedData.generalPhotos) parsedData.generalPhotos = [];
+                        parsedData.generalPhotos.push(finalDataUrl);
+                        renderGeneralPhotosGallery();
+                        persistCurrentEvac(false);
+                        showToast("📸 תמונה כללית צורפה ונשמרה בנייד!");
+                    });
                 };
                 reader.readAsDataURL(file);
                 input.value = "";
@@ -11427,6 +12333,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (parsedData.generalPhotos && parsedData.generalPhotos[idx]) {
                     parsedData.generalPhotos.splice(idx, 1);
                     renderGeneralPhotosGallery();
+                    persistCurrentEvac(false);
                     showToast("תמונה נמחקה");
                 }
             }
@@ -11536,7 +12443,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (parsedData && parsedData.topics && parsedData.topics[topicIdx]) {
                     parsedData.topics[topicIdx].isApproved = isChecked;
                     renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
-                    showToast(isChecked ? "✔️ הנושא סומן כמאושר ותקין" : "הסימון בוטל");
+                    persistCurrentEvac(false);
+                    showToast(isChecked ? "✔️ הנושא סומן כמאושר ונשמר" : "הסימון בוטל ונשמר");
                 }
             }
 
@@ -11574,7 +12482,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     item.isCustomComment = true;
                     closeEditNoteModal();
                     renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
-                    showToast("ההערה נשמרה בהצלחה 💾");
+                    persistCurrentEvac(false);
+                    showToast("ההערה נשמרה בנייד 💾");
                 }
             }
 
@@ -11583,9 +12492,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var file = input.files[0];
                 var reader = new FileReader();
                 reader.onload = function(e) {
-                    parsedData.topics[topicIdx].cargoes[cargoIdx].photo = e.target.result;
-                    renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
-                    showToast("📷 תמונה צורפה לשטר בהצלחה!");
+                    compressPhotoDataUrl(e.target.result, 1280, 0.72, function(finalDataUrl) {
+                        parsedData.topics[topicIdx].cargoes[cargoIdx].photo = finalDataUrl;
+                        renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
+                        persistCurrentEvac(false);
+                        showToast("📷 תמונה צורפה לשטר ונשמרה בנייד!");
+                    });
                 };
                 reader.readAsDataURL(file);
                 input.value = "";
@@ -11624,6 +12536,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 } else if (viewingType === "item") {
                     parsedData.topics[viewingTopicIdx].cargoes[viewingCargoIdx].photo = null;
                     renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
+                    persistCurrentEvac(false);
                     showToast("תמונת השטר נמחקה");
                 }
                 closeImageViewer();
@@ -11673,7 +12586,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var fileName = "חריגי_פינוי_" + (parsedData.evacId || "0") + "_" + cleanSite + ".csv";
 
                 downloadBlob(blob, fileName);
-                showToast("💾 הקובץ נשמר בהצלחה במכשיר!");
+                persistCurrentEvac(true, function() {
+                    if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
+                });
+                showToast("💾 הקובץ נשמר והפינוי סומן כנשלח!");
             }
 
             /**
@@ -11732,6 +12648,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var cleanSite = (parsedData.site || "פינוי").replace(/[^a-zA-Z0-9א-ת_]/g, "_");
                 var csvFileName = "דוח_חריגי_פינוי_" + (parsedData.evacId || "0") + "_" + cleanSite + ".csv";
                 zip.file(csvFileName, BOM + csvLines.join("\r\n"));
+                zip.file("evac_meta.json", JSON.stringify({
+                    evacId: parsedData.evacId || "",
+                    evacGuid: parsedData.evacGuid || "",
+                    site: parsedData.site || "",
+                    date: parsedData.date || ""
+                }));
 
                 zip.generateAsync({ type: "blob" }).then(function(zipBlob) {
                     var zipFileName = "חבילת_פינוי_" + (parsedData.evacId || "0") + "_" + cleanSite + ".zip";
@@ -11745,9 +12667,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                 title: "דוח חריגי פינוי #" + parsedData.evacId,
                                 text: "מצ\"ב דוח חריגי פינוי #" + parsedData.evacId + " כולל תמונות ואקסל"
                             }).then(function() {
-                                showToast("השיתוף הושלם בהצלחה!");
+                                persistCurrentEvac(true, function() {
+                                    if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
+                                });
+                                showToast("✅ השיתוף הושלם והפינוי סומן כנשלח!");
                             }).catch(function(err) {
                                 downloadBlob(zipBlob, zipFileName);
+                                persistCurrentEvac(true, function() {
+                                    if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
+                                });
                             });
                             return;
                         }
@@ -11755,7 +12683,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                     // Fallback to direct download
                     downloadBlob(zipBlob, zipFileName);
-                    showToast("חבילת ה-ZIP נוצרה ונשמרה במכשיר!");
+                    persistCurrentEvac(true, function() {
+                        if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
+                    });
+                    showToast("✅ חבילת ה-ZIP נשמרה והפינוי סומן כנשלח!");
                 });
             }
 
@@ -11768,18 +12699,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var cleanSite = (parsedData.site || "פינוי").replace(/[^a-zA-Z0-9א-ת_]/g, "_");
                 var fileName = "פינוי_" + (parsedData.evacId || "0") + "_" + cleanSite + ".evac.html";
 
-                // Get current HTML document clone
-                var docHtml = document.documentElement.outerHTML;
+                // Clone HTML document cleanly without leaking other saved evacuations' rendered cards into the export!
+                var docClone = document.documentElement.cloneNode(true);
+                var cloneSavedHost = docClone.querySelector("#savedEvacsListContainer");
+                if (cloneSavedHost) cloneSavedHost.innerHTML = "";
+                var cloneTopics = docClone.querySelector("#topicsContainer");
+                if (cloneTopics) cloneTopics.innerHTML = "";
+                var cloneGen = docClone.querySelector("#generalPhotosGallery");
+                if (cloneGen) cloneGen.innerHTML = "";
+                var clonePre = docClone.querySelector("#preloadedEvacData");
+                if (clonePre) clonePre.textContent = "";
+                var docHtml = "<!DOCTYPE html>\n" + docClone.outerHTML;
 
-                // Inject parsedData into #preloadedEvacData
-                var jsonStr = JSON.stringify(parsedData);
+                // Inject parsedData into #preloadedEvacData (escape < and > to prevent script-tag breakout XSS)
+                var jsonStr = JSON.stringify(parsedData).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
                 var targetScriptTag = '<script id="preloadedEvacData" type="application/json"><\/' + 'script>';
                 var replacementScriptTag = '<script id="preloadedEvacData" type="application/json">' + jsonStr + '<\/' + 'script>';
 
                 if (docHtml.indexOf(targetScriptTag) !== -1) {
-                    docHtml = docHtml.replace(targetScriptTag, replacementScriptTag);
+                    docHtml = docHtml.replace(targetScriptTag, function() { return replacementScriptTag; });
                 } else {
-                    docHtml = docHtml.replace('</head>', '<script id="preloadedEvacData" type="application/json">' + jsonStr + '<\/' + 'script></head>');
+                    docHtml = docHtml.replace('</head>', function() { return '<script id="preloadedEvacData" type="application/json">' + jsonStr + '<\/' + 'script></head>'; });
                 }
 
                 var bundleBlob = new Blob([docHtml], { type: "text/html;charset=utf-8;" });
@@ -11791,15 +12731,26 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             files: [htmlFile],
                             title: "קובץ פינוי #" + parsedData.evacId,
                             text: "קובץ פינוי לפתיחה ישירה בנייד"
+                        }).then(function() {
+                            persistCurrentEvac(true, function() {
+                                if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
+                            });
+                            showToast("✅ קובץ הפינוי שותף וסומן כנשלח!");
                         }).catch(function(){
                             downloadBlob(bundleBlob, fileName);
+                            persistCurrentEvac(true, function() {
+                                if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
+                            });
                         });
                         return;
                     }
                 }
 
                 downloadBlob(bundleBlob, fileName);
-                showToast("קובץ הפינוי הופק בהצלחה!");
+                persistCurrentEvac(true, function() {
+                    if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
+                });
+                showToast("✅ קובץ הפינוי הופק וסומן כנשלח!");
             }
 
             function loadEvacFile(file) {
@@ -11810,10 +12761,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var match = content.match(new RegExp('<script id="preloadedEvacData" type="application/json">([\\s\\S]*?)<\/' + 'script>'));
                     if (match && match[1]) {
                         try {
-                            parsedData = JSON.parse(match[1]);
-                            renderResultsScreen();
-                            showToast("📂 קובץ הפינוי נפתח בהצלחה!");
-                            return;
+                            var loadedPre = JSON.parse(match[1]);
+                            if (loadedPre && loadedPre.topics) {
+                                ingestIncomingEvacData(loadedPre, "📂 קובץ הפינוי נפתח ונשמר בנייד!");
+                                return;
+                            }
                         } catch(ex){}
                     }
 
@@ -11821,9 +12773,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     try {
                         var jsonObj = JSON.parse(content);
                         if (jsonObj && jsonObj.topics) {
-                            parsedData = jsonObj;
-                            renderResultsScreen();
-                            showToast("📂 קובץ הפינוי נפתח בהצלחה!");
+                            ingestIncomingEvacData(jsonObj, "📂 קובץ הפינוי נפתח ונשמר בנייד!");
                             return;
                         }
                     } catch(exJson){}
@@ -11906,8 +12856,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
             function startNewScan() {
                 resetScan();
+                document.getElementById("viewSavedList").style.display = "none";
                 document.getElementById("viewResults").style.display = "none";
                 document.getElementById("viewScanner").style.display = "block";
+                updateBottomNavActive("scan");
                 startCamera();
             }
 
@@ -12021,6 +12973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 init: init,
                 onViewportClick: onViewportClick,
                 toggleTheme: toggleTheme,
+                forceReloadLatest: forceReloadLatest,
                 toggleCameraFacing: toggleCameraFacing,
                 toggleTorch: toggleTorch,
                 onFileSelected: onFileSelected,
@@ -12043,7 +12996,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 openImageViewer: openImageViewer,
                 closeImageViewer: closeImageViewer,
                 deleteCurrentViewingPhoto: deleteCurrentViewingPhoto,
-                deleteGeneralPhoto: deleteGeneralPhoto
+                deleteGeneralPhoto: deleteGeneralPhoto,
+                showSavedListView: showSavedListView,
+                setSavedFilter: setSavedFilter,
+                openSavedEvacuation: openSavedEvacuation,
+                quickExportSaved: quickExportSaved,
+                deleteSavedEvacuation: deleteSavedEvacuation,
+                clearSentEvacuations: clearSentEvacuations
             };
         })();
 
