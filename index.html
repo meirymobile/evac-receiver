@@ -12306,9 +12306,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                 container.innerHTML = "";
                 for (var i = 0; i < photos.length; i++) {
+                    var safeGenSrc = sanitizePhotoDataUri(photos[i]);
+                    if (!safeGenSrc) continue;
                     var wrap = document.createElement("div");
                     wrap.className = "photo-thumb-wrap";
-                    wrap.innerHTML = '<img src="' + photos[i] + '" class="photo-thumb-img" onclick="App.openImageViewer(\'general\', -1, -1, ' + i + ')">' +
+                    wrap.innerHTML = '<img src="' + escapeHtml(safeGenSrc) + '" class="photo-thumb-img" onclick="App.openImageViewer(\'general\', -1, -1, ' + i + ')">' +
                                      '<button type="button" class="photo-thumb-del" onclick="event.stopPropagation(); App.deleteGeneralPhoto(' + i + ')">&times;</button>';
                     container.appendChild(wrap);
                 }
@@ -12400,7 +12402,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                         var photoThumbHtml = '';
                         if (item.photo) {
-                            photoThumbHtml = '<img src="' + item.photo + '" class="item-photo-preview" onclick="App.openImageViewer(\'item\', ' + t + ', ' + origCargoIdx + ')" title="צפה בתמונה">';
+                            var safeItemSrc = sanitizePhotoDataUri(item.photo);
+                            if (safeItemSrc) {
+                                photoThumbHtml = '<img src="' + escapeHtml(safeItemSrc) + '" class="item-photo-preview" onclick="App.openImageViewer(\'item\', ' + t + ', ' + origCargoIdx + ')" title="צפה בתמונה">';
+                            }
                         }
 
                         var commentHtml = '';
@@ -12417,7 +12422,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                     '📷' +
                                     '<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="App.onItemPhotoSelected(' + t + ', ' + origCargoIdx + ', this)">' +
                                 '</label>' +
-                                '<button type="button" class="btn-mini" onclick="App.copyText(\'' + escapeHtml(item.waybill) + '\')" title="העתק שטר">📋</button>' +
+                                '<button type="button" class="btn-mini" onclick="App.copyText(\'' + escapeHtml(String(item.waybill || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")) + '\')" title="העתק שטר">📋</button>' +
                             '</div>';
 
                         var infoHtml = '' +
@@ -12550,8 +12555,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
             }
 
+            function safeCsvCell(val) {
+                var s = String(val === undefined || val === null ? "" : val);
+                if (s && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+                return '"' + s.replace(/"/g, '""') + '"';
+            }
+
             /**
-             * Generates a clean UTF-8 CSV with BOM for local saving.
+             * Generates a clean UTF-8 CSV with BOM for local saving (Formula/DDE injection safe).
              */
             function saveFileToDevice() {
                 if (!parsedData) {
@@ -12566,16 +12577,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                 for (var t = 0; t < parsedData.topics.length; t++) {
                     var top = parsedData.topics[t];
-                    var safeTopic = '"' + (top.name || "").replace(/"/g, '""') + '"';
-                    var safeStatus = '"' + (top.isApproved ? "תקין ומאושר" : "חריג הדורש טיפול") + '"';
-                    var safeInstr = '"' + (top.instructions || "").replace(/"/g, '""') + '"';
+                    var safeTopic = safeCsvCell(top.name || "");
+                    var safeStatus = safeCsvCell(top.isApproved ? "תקין ומאושר" : "חריג הדורש טיפול");
+                    var safeInstr = safeCsvCell(top.instructions || "");
 
                     for (var c = 0; c < top.cargoes.length; c++) {
                         var item = top.cargoes[c];
-                        var safeRow = '"' + (item.row || "").replace(/"/g, '""') + '"';
-                        var safeWb = '"' + (item.waybill || "").replace(/"/g, '""') + '"';
-                        var safeComm = '"' + (item.comment || "").replace(/"/g, '""') + '"';
-                        var photoRel = item.photo ? '"photos/waybills/' + item.waybill + '.jpg"' : '""';
+                        var safeRow = safeCsvCell(item.row || "");
+                        var safeWb = safeCsvCell(item.waybill || "");
+                        var safeComm = safeCsvCell(item.comment || "");
+                        var cleanPhotoWb = String(item.waybill || "").replace(/[^a-zA-Z0-9א-ת_\-]/g, "_");
+                        var photoRel = item.photo ? safeCsvCell("photos/waybills/" + cleanPhotoWb + ".jpg") : '""';
 
                         csvLines.push([safeTopic, safeStatus, safeInstr, safeRow, safeWb, safeComm, photoRel].join(","));
                     }
@@ -12621,15 +12633,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                 for (var t = 0; t < parsedData.topics.length; t++) {
                     var top = parsedData.topics[t];
-                    var safeTopic = '"' + (top.name || "").replace(/"/g, '""') + '"';
-                    var safeStatus = '"' + (top.isApproved ? "תקין ומאושר" : "חריג הדורש טיפול") + '"';
-                    var safeInstr = '"' + (top.instructions || "").replace(/"/g, '""') + '"';
+                    var safeTopic = safeCsvCell(top.name || "");
+                    var safeStatus = safeCsvCell(top.isApproved ? "תקין ומאושר" : "חריג הדורש טיפול");
+                    var safeInstr = safeCsvCell(top.instructions || "");
 
                     for (var c = 0; c < top.cargoes.length; c++) {
                         var item = top.cargoes[c];
-                        var safeRow = '"' + (item.row || "").replace(/"/g, '""') + '"';
-                        var safeWb = '"' + (item.waybill || "").replace(/"/g, '""') + '"';
-                        var safeComm = '"' + (item.comment || "").replace(/"/g, '""') + '"';
+                        var safeRow = safeCsvCell(item.row || "");
+                        var safeWb = safeCsvCell(item.waybill || "");
+                        var safeComm = safeCsvCell(item.comment || "");
                         
                         var itemPhotoRel = "";
                         if (item.photo) {
@@ -13201,6 +13213,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 t.innerText = msg;
                 t.className = "toast show";
                 setTimeout(function() { t.className = "toast"; }, 3000);
+            }
+
+            function sanitizePhotoDataUri(uri) {
+                var s = String(uri || "").trim();
+                if (!s) return "";
+                return /^data:image\/(jpeg|jpg|png|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(s) ? s : "";
             }
 
             function escapeHtml(str) {
