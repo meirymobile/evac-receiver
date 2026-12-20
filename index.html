@@ -1075,7 +1075,11 @@
                 <button type="button" onclick="App.dismissBootstrapBanner()" style="background:rgba(255,255,255,0.12); border:none; color:#ffffff; width:28px; height:28px; border-radius:8px; font-size:16px; cursor:pointer; flex-shrink:0;" aria-label="סגור">&times;</button>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" onclick="App.startBootstrapScan()" style="flex:1; min-width:170px; background:#22c55e; color:#052e16; border:none; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:800; cursor:pointer;">📷 הפעל מצלמה לסריקת השידור</button>
+                <button type="button" onclick="App.startBootstrapScan()" style="flex:1; min-width:160px; background:#22c55e; color:#052e16; border:none; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:800; cursor:pointer;">📷 הפעל מצלמה לסריקת השידור</button>
+                <label style="flex:1; min-width:150px; background:#e0f2fe; color:#0c4a6e; border:none; border-radius:10px; padding:10px 12px; font-size:13.5px; font-weight:800; cursor:pointer; text-align:center; margin:0;">
+                    📂 טען קובץ שידור (.txt)
+                    <input type="file" accept=".txt,.evac,.html,.json" style="display:none;" onchange="App.onEvacFileSelected(this)">
+                </label>
                 <button type="button" id="btnPwaInstallNow" onclick="App.triggerPwaInstall()" style="display:none; background:#38bdf8; color:#0c4a6e; border:none; border-radius:10px; padding:10px 12px; font-size:13px; font-weight:800; cursor:pointer;">⬇️ התקן למסך הבית</button>
             </div>
             <div id="iosInstallHint" style="display:none; margin-top:8px; font-size:11.5px; color:#bae6fd; background:rgba(15,23,42,0.45); border-radius:8px; padding:6px 10px;">
@@ -1091,6 +1095,10 @@
                         <div class="saved-hub-title">📋 תיק פינויים שמורים בנייד</div>
                         <div class="saved-hub-sub">נשמר מקומית במכשיר (אופליין מלא) — כל צילום והערה נשמרים אוטומטית עד לשליחה</div>
                     </div>
+                    <label style="background:#0284c7; color:#ffffff; border-radius:10px; padding:7px 11px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap; margin:0; flex-shrink:0;" title="טען קובץ שידור .txt שהתקבל במייל או בזימון יומן">
+                        📂 טען קובץ (.txt)
+                        <input type="file" id="homeDispatchFileInput" accept=".txt,.evac,.html,.json" style="display:none;" onchange="App.onEvacFileSelected(this)">
+                    </label>
                 </div>
                 <div class="saved-hub-kpis">
                     <div class="saved-kpi-pill">
@@ -13259,40 +13267,107 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 showToast("✅ קובץ הפינוי הופק וסומן כנשלח!");
             }
 
-            function loadEvacFile(file) {
-                var reader = new FileReader();
-                reader.onload = function(e) {
-                    var content = e.target.result;
-                    // 1. Check clean plain-text .txt audit format first
-                    var parsedTxt = parseSafeTxtAuditContent(content);
-                    if (parsedTxt && parsedTxt.topics) {
-                        ingestIncomingEvacData(parsedTxt, "📂 קובץ ביקורת TXT נטען ונשמר בנייד!");
+            function repairHebrewMojibakeMobile(rawStr) {
+                if (!rawStr) return "";
+                var s = String(rawStr).replace(/^(\uFEFF|\u05DF\u00BB\u00BF|\u00EF\u00BB\u00BF)/, "");
+                if (s.indexOf("\u05F3") === -1 && s.indexOf("\u00D7") === -1) return s;
+                var map = {
+                    0x0090: 0x90, 0x2018: 0x91, 0x0091: 0x91, 0x2019: 0x92, 0x0092: 0x92,
+                    0x201C: 0x93, 0x0093: 0x93, 0x201D: 0x94, 0x0094: 0x94, 0x2022: 0x95,
+                    0x0095: 0x95, 0x2013: 0x96, 0x0096: 0x96, 0x2014: 0x97, 0x0097: 0x97,
+                    0x02DC: 0x98, 0x0098: 0x98, 0x2122: 0x99, 0x0099: 0x99, 0x0161: 0x9A,
+                    0x009A: 0x9A, 0x203A: 0x9B, 0x009B: 0x9B, 0x0153: 0x9C, 0x009C: 0x9C,
+                    0x009D: 0x9D, 0x017E: 0x9E, 0x009E: 0x9E, 0x0178: 0x9F, 0x009F: 0x9F,
+                    0x00A0: 0xA0, 0x00A1: 0xA1, 0x00A2: 0xA2, 0x00A3: 0xA3, 0x00A4: 0xA4,
+                    0x20AA: 0xA4, 0x00A5: 0xA5, 0x00A6: 0xA6, 0x00A7: 0xA7, 0x00A8: 0xA8,
+                    0x00A9: 0xA9, 0x00AA: 0xAA, 0x00D7: 0xAA, 0x00B3: 0xB3, 0x00B4: 0xB4
+                };
+                var pairs = 0;
+                for (var k = 0; k < s.length - 1; k++) {
+                    var c1 = s.charCodeAt(k);
+                    if ((c1 === 0x05F3 || c1 === 0x00D7) && map[s.charCodeAt(k + 1)] !== undefined) { pairs++; k++; }
+                }
+                if (pairs < 2) return s;
+                var out = [];
+                for (var i = 0; i < s.length; i++) {
+                    var a = s.charCodeAt(i);
+                    if ((a === 0x05F3 || a === 0x00D7) && i + 1 < s.length && map[s.charCodeAt(i + 1)] !== undefined) {
+                        var b2 = map[s.charCodeAt(i + 1)];
+                        if (b2 >= 0x90 && b2 <= 0xAA) { out.push(String.fromCharCode(0x05D0 + (b2 - 0x90))); i++; continue; }
+                        if (b2 === 0xB3) { out.push("\u05F3"); i++; continue; }
+                        if (b2 === 0xB4) { out.push("\u05F4"); i++; continue; }
+                    }
+                    out.push(s.charAt(i));
+                }
+                return out.join("");
+            }
+
+            function processLoadedEvacText(rawContent) {
+                var content = repairHebrewMojibakeMobile(rawContent);
+                if (!content) { showToast("הקובץ ריק"); return; }
+
+                // 1. Clean DLP-safe plain-text .txt dispatch / audit format (EVAC_AUDIT_FORMAT: 1)
+                var parsedTxt = parseSafeTxtAuditContent(content);
+                if (parsedTxt && parsedTxt.topics) {
+                    ingestIncomingEvacData(parsedTxt, "📂 קובץ שידור TXT נטען ונשמר בנייד!");
+                    return;
+                }
+
+                // 2. Raw EVAC| / EVAC2| optical text saved as .txt
+                var trimmedOpt = content.replace(/^\s+/, "");
+                if (trimmedOpt.indexOf("EVAC|") === 0 || trimmedOpt.indexOf("EVAC2|") === 0) {
+                    parsePayload(trimmedOpt);
+                    if (parsedData && parsedData.topics && parsedData.topics.length > 0) {
+                        ingestIncomingEvacData(parsedData, "📂 קובץ שידור EVAC נטען ונשמר בנייד!");
                         return;
                     }
-                    // 2. Check if it is HTML with preloadedEvacData
-                    var match = content.match(new RegExp('<script id="preloadedEvacData" type="application/json">([\\s\\S]*?)<\/' + 'script>'));
-                    if (match && match[1]) {
-                        try {
-                            var loadedPre = JSON.parse(match[1]);
-                            if (loadedPre && loadedPre.topics) {
-                                ingestIncomingEvacData(loadedPre, "📂 קובץ הפינוי נפתח ונשמר בנייד!");
-                                return;
-                            }
-                        } catch(ex){}
-                    }
+                }
 
-                    // Otherwise try JSON
+                // 3. Portable .evac.html with preloadedEvacData
+                var match = content.match(new RegExp('<script id="preloadedEvacData" type="application/json">([\\s\\S]*?)<\/' + 'script>'));
+                if (match && match[1]) {
                     try {
-                        var jsonObj = JSON.parse(content);
-                        if (jsonObj && jsonObj.topics) {
-                            ingestIncomingEvacData(jsonObj, "📂 קובץ הפינוי נפתח ונשמר בנייד!");
+                        var loadedPre = JSON.parse(match[1]);
+                        if (loadedPre && loadedPre.topics) {
+                            ingestIncomingEvacData(loadedPre, "📂 קובץ הפינוי נפתח ונשמר בנייד!");
                             return;
                         }
-                    } catch(exJson){}
+                    } catch(ex){}
+                }
 
-                    showToast("פורמט קובץ אינו מזוהה");
+                // 4. Raw JSON
+                try {
+                    var jsonObj = JSON.parse(trimmedOpt);
+                    if (jsonObj && jsonObj.topics) {
+                        ingestIncomingEvacData(jsonObj, "📂 קובץ הפינוי נפתח ונשמר בנייד!");
+                        return;
+                    }
+                } catch(exJson){}
+
+                showToast("פורמט קובץ אינו מזוהה");
+            }
+
+            function loadEvacFile(file) {
+                if (!file) return;
+                if (file.size && file.size > 15 * 1024 * 1024) {
+                    showToast("⚠️ הקובץ גדול מדי (מקסימום 15MB)");
+                    return;
+                }
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    var content = String((e && e.target && e.target.result) || "");
+                    if (content.indexOf("\uFFFD") !== -1) {
+                        try {
+                            var rdr1255 = new FileReader();
+                            rdr1255.onload = function(e2) { processLoadedEvacText((e2 && e2.target && e2.target.result) || content); };
+                            rdr1255.onerror = function() { processLoadedEvacText(content); };
+                            rdr1255.readAsText(file, "windows-1255");
+                            return;
+                        } catch (e1255) {}
+                    }
+                    processLoadedEvacText(content);
                 };
-                reader.readAsText(file);
+                reader.readAsText(file, "utf-8");
             }
 
             function onEvacFileSelected(input) {
