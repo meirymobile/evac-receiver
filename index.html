@@ -546,12 +546,53 @@
         /* Cargo Items */
         .cargo-items-list { padding: 6px 12px 10px 12px; }
         .cargo-item-row {
-            padding: 9px 0;
+            padding: 9px 6px;
             border-bottom: 1px solid var(--row-border);
+            border-right: 3px solid transparent;
+            border-radius: 6px;
+            margin-bottom: 2px;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
             gap: 8px;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .cargo-item-row.status-ok {
+            border-right-color: var(--accent-green);
+            background: rgba(16, 185, 129, 0.08);
+        }
+        .cargo-item-row.status-issue {
+            border-right-color: #ef4444;
+            background: rgba(239, 68, 68, 0.09);
+        }
+        .item-status-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-status-pill {
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border-main);
+            background: var(--badge-bg);
+            color: var(--text-secondary);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+        .btn-status-pill.active-ok {
+            background: #16a34a;
+            border-color: #15803d;
+            color: #ffffff;
+        }
+        .btn-status-pill.active-issue {
+            background: #dc2626;
+            border-color: #b91c1c;
+            color: #ffffff;
         }
         .cargo-item-row:last-child { border-bottom: none; }
         .cargo-waybill-wrap {
@@ -1023,6 +1064,24 @@
 
     <!-- Main Container -->
     <main class="main-container">
+
+        <!-- ZERO-DATA BOOTSTRAP ONBOARDING BANNER (Shown when opened via #scan=1 / #install=1) -->
+        <div id="bootstrapScanBanner" style="display: none; background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); color: #ffffff; border: 1px solid #38bdf8; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 8px 20px rgba(2,132,199,0.25);">
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                <div>
+                    <div style="font-size:15px; font-weight:800;">📲 אפליקציית שטח מוכנה לסריקה!</div>
+                    <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">עברו במחשב ללשונית <strong>"שידור הנתונים"</strong> ולחצו כאן למטה להפעלת מצלמת הסורק.</div>
+                </div>
+                <button type="button" onclick="App.dismissBootstrapBanner()" style="background:rgba(255,255,255,0.12); border:none; color:#ffffff; width:28px; height:28px; border-radius:8px; font-size:16px; cursor:pointer; flex-shrink:0;" aria-label="סגור">&times;</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" onclick="App.startBootstrapScan()" style="flex:1; min-width:170px; background:#22c55e; color:#052e16; border:none; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:800; cursor:pointer;">📷 הפעל מצלמה לסריקת השידור</button>
+                <button type="button" id="btnPwaInstallNow" onclick="App.triggerPwaInstall()" style="display:none; background:#38bdf8; color:#0c4a6e; border:none; border-radius:10px; padding:10px 12px; font-size:13px; font-weight:800; cursor:pointer;">⬇️ התקן למסך הבית</button>
+            </div>
+            <div id="iosInstallHint" style="display:none; margin-top:8px; font-size:11.5px; color:#bae6fd; background:rgba(15,23,42,0.45); border-radius:8px; padding:6px 10px;">
+                💡 <strong>להתקנה באייפון (אופליין קבוע):</strong> לחץ על כפתור השיתוף (⬆️) בתחתית Safari ובחר <strong>"הוסף למסך הבית"</strong>.
+            </div>
+        </div>
 
         <!-- VIEW 0: SAVED EVACUATIONS HUB (OPTION 1 HOME) -->
         <section id="viewSavedList">
@@ -11562,6 +11621,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (wbNew && oldCargoByWb[wbNew]) {
                             var prevC = oldCargoByWb[wbNew];
                             if (prevC.photo && !nCargoes[nc].photo) nCargoes[nc].photo = prevC.photo;
+                            if (prevC.auditStatus && !nCargoes[nc].auditStatus) nCargoes[nc].auditStatus = prevC.auditStatus;
                             if (prevC.isCustomComment && prevC.comment) {
                                 nCargoes[nc].comment = prevC.comment;
                                 nCargoes[nc].isCustomComment = true;
@@ -11649,7 +11709,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                     var lblAuto = document.getElementById("lblResultsAutoSave");
                     if (lblAuto) {
-                        lblAuto.innerText = (parsedData.status === "sent") ? "🟢 נשלח למערכת • שמור כגיבוי" : "💾 נשמר אוטומטית בנייד";
+                        if (!ok) {
+                            lblAuto.innerText = "⚠️ שגיאת שמירה בזיכרון הנייד — מומלץ לייצא מיד!";
+                            showToast("⚠️ אזהרה: אחסון הנייד מלא או חסום — ייצא את הדוח מיד!");
+                        } else {
+                            lblAuto.innerText = (parsedData.status === "sent") ? "🟢 נשלח למערכת • שמור כגיבוי" : "💾 נשמר אוטומטית בנייד";
+                        }
                     }
                     if (cb) cb(ok);
                 });
@@ -11668,6 +11733,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var totalTopics = topics.length;
                 var approvedTopics = 0;
                 var totalCargoes = 0;
+                var checkedCargoes = 0;
+                var okCargoes = 0;
+                var issueCargoes = 0;
                 var commentedCargoes = 0;
                 var itemPhotos = 0;
                 for (var t = 0; t < topics.length; t++) {
@@ -11675,20 +11743,36 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var cs = topics[t].cargoes || [];
                     totalCargoes += cs.length;
                     for (var c = 0; c < cs.length; c++) {
+                        var st = getEffectiveItemAuditStatus(topics[t], cs[c]);
+                        if (st === "OK") { okCargoes++; checkedCargoes++; }
+                        else if (st === "ISSUE") { issueCargoes++; checkedCargoes++; }
                         if (cs[c].isCustomComment && cs[c].comment) commentedCargoes++;
                         if (cs[c].photo) itemPhotos++;
                     }
                 }
                 var totalPhotos = itemPhotos + ((ev.generalPhotos || []).length);
-                var pct = totalTopics > 0 ? Math.round((approvedTopics / totalTopics) * 100) : 0;
+                var pct = totalCargoes > 0 ? Math.round((checkedCargoes / totalCargoes) * 100) : (totalTopics > 0 ? Math.round((approvedTopics / totalTopics) * 100) : 0);
                 return {
                     totalTopics: totalTopics,
                     approvedTopics: approvedTopics,
                     totalCargoes: totalCargoes || ev.totalExceptions || 0,
+                    checkedCargoes: checkedCargoes,
+                    okCargoes: okCargoes,
+                    issueCargoes: issueCargoes,
                     commentedCargoes: commentedCargoes,
                     totalPhotos: totalPhotos,
                     pct: pct
                 };
+            }
+
+            function getEffectiveItemAuditStatus(topic, item) {
+                if (item && item.auditStatus) {
+                    var s = String(item.auditStatus).toUpperCase();
+                    if (s === "OK" || s === "ISSUE") return s;
+                    if (s === "PENDING") return "";
+                }
+                if (topic && topic.isApproved) return "OK";
+                return "";
             }
 
             function formatShortTime(isoStr) {
@@ -11804,7 +11888,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             '</div>' +
                             '<div class="saved-card-stats">' +
                                 '<span>📦 ' + stats.totalCargoes + ' חריגים</span>' +
-                                '<span>✔️ ' + stats.approvedTopics + '/' + stats.totalTopics + ' נושאים</span>' +
+                                '<span>🟢 ' + stats.okCargoes + ' תקין</span>' +
+                                (stats.issueCargoes > 0 ? ('<span style="color:#f87171; font-weight:700;">🔴 ' + stats.issueCargoes + ' לטיפול</span>') : '') +
                                 '<span>💬 ' + stats.commentedCargoes + ' הערות</span>' +
                                 '<span>📸 ' + stats.totalPhotos + ' תמונות</span>' +
                             '</div>' +
@@ -11908,6 +11993,70 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             var viewingTopicIdx = -1;
             var viewingCargoIdx = -1;
             var viewingGeneralPhotoIdx = -1;
+            var deferredInstallPrompt = null;
+            var lastUrlWarnTime = 0;
+
+            function isRunningStandalone() {
+                try {
+                    return !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+                           !!(window.navigator && window.navigator.standalone === true);
+                } catch (e) { return false; }
+            }
+
+            function initPwaInstallListener() {
+                try {
+                    window.addEventListener("beforeinstallprompt", function(e) {
+                        e.preventDefault();
+                        deferredInstallPrompt = e;
+                        var btn = document.getElementById("btnPwaInstallNow");
+                        if (btn) btn.style.display = "inline-block";
+                    });
+                    window.addEventListener("appinstalled", function() {
+                        deferredInstallPrompt = null;
+                        var btn = document.getElementById("btnPwaInstallNow");
+                        if (btn) btn.style.display = "none";
+                        showToast("✅ האפליקציה הותקנה למסך הבית!");
+                    });
+                } catch (ePwa) {}
+            }
+
+            function triggerPwaInstall() {
+                if (!deferredInstallPrompt) {
+                    showToast("💡 ניתן להתקין דרך תפריט הדפדפן -> הוסף למסך הבית");
+                    return;
+                }
+                try {
+                    deferredInstallPrompt.prompt();
+                    if (deferredInstallPrompt.userChoice && deferredInstallPrompt.userChoice.then) {
+                        deferredInstallPrompt.userChoice.then(function() {
+                            deferredInstallPrompt = null;
+                            var btn = document.getElementById("btnPwaInstallNow");
+                            if (btn) btn.style.display = "none";
+                        });
+                    }
+                } catch (eInst) {}
+            }
+
+            function showBootstrapBanner() {
+                var banner = document.getElementById("bootstrapScanBanner");
+                if (banner) banner.style.display = "block";
+                try {
+                    var ua = (navigator && navigator.userAgent) ? navigator.userAgent : "";
+                    var isIos = /iPad|iPhone|iPod/i.test(ua);
+                    var iosHint = document.getElementById("iosInstallHint");
+                    if (iosHint) iosHint.style.display = (isIos && !isRunningStandalone()) ? "block" : "none";
+                } catch (eIos) {}
+            }
+
+            function dismissBootstrapBanner() {
+                var banner = document.getElementById("bootstrapScanBanner");
+                if (banner) banner.style.display = "none";
+            }
+
+            function startBootstrapScan() {
+                dismissBootstrapBanner();
+                startNewScan();
+            }
 
             function init() {
                 video = document.getElementById("scannerVideo");
@@ -11916,6 +12065,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                 initTheme();
                 initFileHandling();
+                initPwaInstallListener();
+
+                // InfoSec: Strictly parse ONLY whitelisted zero-data bootstrap flags (#scan=1 / #install=1)
+                // NEVER ingest operational data from URL/hash and immediately clear hash from browser history.
+                var openedFromBootstrap = false;
+                try {
+                    var rawHash = (window.location && window.location.hash) ? String(window.location.hash).trim().toLowerCase() : "";
+                    if (rawHash === "#scan=1" || rawHash === "#install=1") {
+                        openedFromBootstrap = true;
+                    }
+                    if (rawHash && window.history && typeof window.history.replaceState === "function") {
+                        window.history.replaceState(null, "", (window.location.pathname || "") + (window.location.search || ""));
+                    }
+                } catch (eHash) {}
 
                 // Show 1-tap cache-busting refresh button ONLY when opened via web link (hidden in local file:// Air-Gap)
                 try {
@@ -11941,6 +12104,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                     // Option 1 Home: open Saved Evacuations Hub directly!
                     showSavedListView();
+                    if (openedFromBootstrap) {
+                        showBootstrapBanner();
+                    }
                 });
             }
 
@@ -12093,6 +12259,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
             function handleScannedText(rawText) {
                 if (!rawText) return;
+                rawText = String(rawText).trim();
+
+                // InfoSec Anti-Phishing Guard: NEVER open/navigate to any URL scanned inside the internal QR scanner!
+                if (/^(https?|javascript|data|vbscript|file|intent|tel|mailto):/i.test(rawText)) {
+                    var nowTs = new Date().getTime();
+                    if (nowTs - lastUrlWarnTime > 3500) {
+                        lastUrlWarnTime = nowTs;
+                        if (/^https:\/\/.*(evac-receiver|mobile_receiver)/i.test(rawText)) {
+                            showToast("ℹ️ זהו קוד התקנת האפליקציה — אתה כבר בפנים! עבור במחשב ל'שידור הנתונים'");
+                        } else {
+                            showToast("🛡️ קישור חיצוני נחסם מטעמי אבטחה — הסורק קולט שידורי פינוי בלבד");
+                        }
+                    }
+                    return;
+                }
 
                 var match = rawText.match(/^EVAC:(\d+)\/(\d+):([\s\S]*)$/);
                 if (match) {
@@ -12397,8 +12578,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         var item = itemObj.cargo;
                         var origCargoIdx = itemObj.originalIdx;
 
+                        var effStatus = getEffectiveItemAuditStatus(topic, item);
                         var row = document.createElement("div");
-                        row.className = "cargo-item-row";
+                        row.className = "cargo-item-row" + (effStatus === "OK" ? " status-ok" : (effStatus === "ISSUE" ? " status-issue" : ""));
 
                         var photoThumbHtml = '';
                         if (item.photo) {
@@ -12415,8 +12597,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             commentHtml = '<button type="button" class="btn-mini" onclick="App.openEditNoteModal(' + t + ', ' + origCargoIdx + ')">+ הערה</button>';
                         }
 
+                        var itemStatusHtml = '' +
+                            '<div class="item-status-group">' +
+                                '<button type="button" class="btn-status-pill' + (effStatus === 'OK' ? ' active-ok' : '') + '" onclick="App.setItemAuditStatus(' + t + ', ' + origCargoIdx + ', \'OK\')" title="סמן שט&quot;מ זה כתקין">✓ תקין</button>' +
+                                '<button type="button" class="btn-status-pill' + (effStatus === 'ISSUE' ? ' active-issue' : '') + '" onclick="App.setItemAuditStatus(' + t + ', ' + origCargoIdx + ', \'ISSUE\')" title="סמן שט&quot;מ זה כנדרש טיפול">⚠ לטיפול</button>' +
+                            '</div>';
+
                         var actionsHtml = '' +
                             '<div class="cargo-actions-row">' +
+                                itemStatusHtml +
                                 photoThumbHtml +
                                 '<label class="btn-mini" title="צלם / הוסף תמונה לשטר זה">' +
                                     '📷' +
@@ -12446,12 +12635,62 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
             }
 
+            function syncTopicApprovalFromItems(topic) {
+                if (!topic || !topic.cargoes || topic.cargoes.length === 0) return;
+                var allOk = true;
+                for (var i = 0; i < topic.cargoes.length; i++) {
+                    if (String(topic.cargoes[i].auditStatus || "").toUpperCase() !== "OK") {
+                        allOk = false;
+                        break;
+                    }
+                }
+                topic.isApproved = allOk;
+            }
+
+            function setItemAuditStatus(topicIdx, cargoIdx, nextStatus) {
+                if (!parsedData || !parsedData.topics || !parsedData.topics[topicIdx]) return;
+                var topic = parsedData.topics[topicIdx];
+                var item = topic.cargoes ? topic.cargoes[cargoIdx] : null;
+                if (!item) return;
+
+                var currentEff = getEffectiveItemAuditStatus(topic, item);
+                var target = String(nextStatus || "").toUpperCase();
+                // Tapping the active status toggles it back to unmarked ("PENDING")
+                if (currentEff === target) {
+                    item.auditStatus = "PENDING";
+                    topic.isApproved = false;
+                } else {
+                    item.auditStatus = target;
+                    syncTopicApprovalFromItems(topic);
+                }
+
+                renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
+                persistCurrentEvac(false);
+                if (item.auditStatus === "OK") showToast("🟢 שט\"מ " + item.waybill + " סומן כתקין");
+                else if (item.auditStatus === "ISSUE") showToast("🔴 שט\"מ " + item.waybill + " סומן כנדרש טיפול");
+                else showToast("⚪ סימון שט\"מ " + item.waybill + " בוטל");
+            }
+
             function toggleTopicApproval(topicIdx, isChecked) {
                 if (parsedData && parsedData.topics && parsedData.topics[topicIdx]) {
-                    parsedData.topics[topicIdx].isApproved = isChecked;
+                    var topic = parsedData.topics[topicIdx];
+                    topic.isApproved = isChecked;
+                    var list = topic.cargoes || [];
+                    for (var i = 0; i < list.length; i++) {
+                        if (isChecked) {
+                            if (String(list[i].auditStatus || "").toUpperCase() !== "ISSUE") {
+                                list[i].auditStatus = "OK";
+                            }
+                        } else {
+                            if (String(list[i].auditStatus || "").toUpperCase() === "OK") {
+                                list[i].auditStatus = "PENDING";
+                            }
+                        }
+                    }
+                    syncTopicApprovalFromItems(topic);
                     renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
                     persistCurrentEvac(false);
-                    showToast(isChecked ? "✔️ הנושא סומן כמאושר ונשמר" : "הסימון בוטל ונשמר");
+                    showToast(isChecked ? "✔️ כל השט\"מים בנושא סומנו כתקין" : "הסימון בוטל ונשמר");
                 }
             }
 
@@ -12528,7 +12767,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     title = "תמונת שטר מטען: " + item.waybill;
                 }
 
-                document.getElementById("imgViewerTarget").src = imgSrc;
+                var safeImgSrc = sanitizePhotoDataUri(imgSrc);
+                if (!safeImgSrc) {
+                    showToast("⚠️ לא ניתן להציג תמונה לא תקינה");
+                    return;
+                }
+                document.getElementById("imgViewerTarget").src = safeImgSrc;
                 document.getElementById("imgViewerTitle").innerText = title;
                 document.getElementById("imgViewerModal").style.display = "flex";
             }
@@ -12583,13 +12827,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                     for (var c = 0; c < top.cargoes.length; c++) {
                         var item = top.cargoes[c];
+                        var itemEffSt = getEffectiveItemAuditStatus(top, item);
+                        var safeRowStatus = safeCsvCell(itemEffSt === "OK" ? "תקין ומאושר" : (itemEffSt === "ISSUE" ? "חריג הדורש טיפול" : "טרם נבדק"));
                         var safeRow = safeCsvCell(item.row || "");
                         var safeWb = safeCsvCell(item.waybill || "");
                         var safeComm = safeCsvCell(item.comment || "");
                         var cleanPhotoWb = String(item.waybill || "").replace(/[^a-zA-Z0-9א-ת_\-]/g, "_");
                         var photoRel = item.photo ? safeCsvCell("photos/waybills/" + cleanPhotoWb + ".jpg") : '""';
 
-                        csvLines.push([safeTopic, safeStatus, safeInstr, safeRow, safeWb, safeComm, photoRel].join(","));
+                        csvLines.push([safeTopic, safeRowStatus, safeInstr, safeRow, safeWb, safeComm, photoRel].join(","));
                     }
                 }
 
@@ -12639,6 +12885,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                     for (var c = 0; c < top.cargoes.length; c++) {
                         var item = top.cargoes[c];
+                        var itemEffZip = getEffectiveItemAuditStatus(top, item);
+                        var safeRowStatusZip = safeCsvCell(itemEffZip === "OK" ? "תקין ומאושר" : (itemEffZip === "ISSUE" ? "חריג הדורש טיפול" : "טרם נבדק"));
                         var safeRow = safeCsvCell(item.row || "");
                         var safeWb = safeCsvCell(item.waybill || "");
                         var safeComm = safeCsvCell(item.comment || "");
@@ -12647,12 +12895,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (item.photo) {
                             if (!waybillsFolder) waybillsFolder = zip.folder("photos").folder("waybills");
                             var itemBase64 = item.photo.split(",")[1];
-                            waybillsFolder.file(item.waybill + ".jpg", itemBase64, { base64: true });
-                            itemPhotoRel = "photos/waybills/" + item.waybill + ".jpg";
+                            var cleanZipWb = String(item.waybill || ("row_" + (item.row || c))).replace(/[^a-zA-Z0-9א-ת_\-]/g, "_");
+                            waybillsFolder.file(cleanZipWb + ".jpg", itemBase64, { base64: true });
+                            itemPhotoRel = "photos/waybills/" + cleanZipWb + ".jpg";
                         }
 
                         csvLines.push([
-                            safeTopic, safeStatus, safeInstr, safeRow, safeWb, safeComm,
+                            safeTopic, safeRowStatusZip, safeInstr, safeRow, safeWb, safeComm,
                             itemPhotoRel ? '"' + itemPhotoRel + '"' : '""',
                             genPhotosRel.length > 0 ? '"' + genPhotosRel.join("; ") + '"' : '""'
                         ].join(","));
@@ -12763,9 +13012,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var cargoes = top.cargoes || [];
                     for (var c = 0; c < cargoes.length; c++) {
                         var item = cargoes[c];
+                        var rawItemStTxt = String(item.auditStatus || "").toUpperCase();
+                        var itemEffStTxt = (rawItemStTxt === "OK" || rawItemStTxt === "ISSUE")
+                            ? rawItemStTxt
+                            : (rawItemStTxt === "PENDING" ? "PENDING" : (top.isApproved ? "OK" : "PENDING"));
                         lines.push("BEGIN_ITEM");
                         lines.push("ROW: " + cleanSafeTxtField(item.row || "0"));
                         lines.push("WAYBILL: " + cleanSafeTxtField(item.waybill || ""));
+                        lines.push("STATUS: " + itemEffStTxt);
                         lines.push("NOTE: " + cleanSafeTxtField(item.comment || ""));
                         if (includePhotos && item.photo) {
                             var pLines = encodePhotoToCleanLines(item.photo);
@@ -12853,7 +13107,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (curTopic) out.topics.push(curTopic);
                         curTopic = null;
                     } else if (ln === "BEGIN_ITEM") {
-                        curItem = { row: "", waybill: "", comment: "", photo: "" };
+                        curItem = { row: "", waybill: "", auditStatus: "", comment: "", photo: "" };
                     } else if (ln === "END_ITEM") {
                         if (curTopic && curItem) {
                             curTopic.cargoes.push(curItem);
@@ -12876,6 +13130,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (curItem) {
                             if (key === "ROW") curItem.row = val;
                             else if (key === "WAYBILL") curItem.waybill = val;
+                            else if (key === "STATUS") curItem.auditStatus = val.toUpperCase();
                             else if (key === "NOTE") curItem.comment = val;
                         } else if (curTopic) {
                             if (key === "NAME") curTopic.name = val;
@@ -13079,7 +13334,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                     for (var c = 0; c < top.cargoes.length; c++) {
                         var item = top.cargoes[c];
-                        var line = "- שטר: " + item.waybill;
+                        var itEff = getEffectiveItemAuditStatus(top, item);
+                        var itBadge = (itEff === "OK") ? " [תקין ✔️]" : ((itEff === "ISSUE") ? " [לטיפול ⚠️]" : "");
+                        var line = "- שטר: " + item.waybill + itBadge;
                         if (item.row) line += " (שורה " + item.row + ")";
                         if (item.comment) line += " | הערה: " + item.comment;
                         if (item.photo) line += " [יש תמונה 📷]";
@@ -13172,11 +13429,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 reader.readAsDataURL(file);
             }
 
+            var sharedAudioCtx = null;
+            var toastHideTimer = null;
+
+            function getSharedAudioCtx() {
+                var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return null;
+                if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+                    sharedAudioCtx = new AudioCtx();
+                }
+                if (sharedAudioCtx.state === "suspended" && typeof sharedAudioCtx.resume === "function") {
+                    try { sharedAudioCtx.resume(); } catch(eRes) {}
+                }
+                return sharedAudioCtx;
+            }
+
             function playChime(freq, dur) {
                 try {
-                    var AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (!AudioCtx) return;
-                    var actx = new AudioCtx();
+                    var actx = getSharedAudioCtx();
+                    if (!actx) return;
                     var osc = actx.createOscillator();
                     var gain = actx.createGain();
                     osc.connect(gain);
@@ -13191,9 +13462,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
             function playSuccessChime() {
                 try {
-                    var AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (!AudioCtx) return;
-                    var actx = new AudioCtx();
+                    var actx = getSharedAudioCtx();
+                    if (!actx) return;
                     var now = actx.currentTime;
                     var osc = actx.createOscillator();
                     var gain = actx.createGain();
@@ -13212,7 +13482,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var t = document.getElementById("toast");
                 t.innerText = msg;
                 t.className = "toast show";
-                setTimeout(function() { t.className = "toast"; }, 3000);
+                if (toastHideTimer) clearTimeout(toastHideTimer);
+                toastHideTimer = setTimeout(function() { t.className = "toast"; toastHideTimer = null; }, 3000);
             }
 
             function sanitizePhotoDataUri(uri) {
@@ -13247,9 +13518,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 exportPortableBundle: exportPortableBundle,
                 copyFullText: copyFullText,
                 copyText: copyText,
+                triggerPwaInstall: triggerPwaInstall,
+                dismissBootstrapBanner: dismissBootstrapBanner,
+                startBootstrapScan: startBootstrapScan,
                 startNewScan: startNewScan,
                 onFilterInput: onFilterInput,
                 toggleTopicApproval: toggleTopicApproval,
+                setItemAuditStatus: setItemAuditStatus,
+                buildSafeTxtAuditContent: buildSafeTxtAuditContent,
+                parseSafeTxtAuditContent: parseSafeTxtAuditContent,
                 openEditNoteModal: openEditNoteModal,
                 closeEditNoteModal: closeEditNoteModal,
                 appendQuickTag: appendQuickTag,

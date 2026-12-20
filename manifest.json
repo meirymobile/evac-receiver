@@ -2,7 +2,7 @@
   "name": "מערכת פינויים - מקלט שידור אופטי",
   "short_name": "מערכת פינויים",
   "description": "קליטה ושידור",
-  "start_url": "index.html?v=3.1",
+  "start_url": "index.html?v=3.3",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0284c7",
@@ -26,6 +26,9 @@
       "action": "index.html",
       "name": "קובץ נתוני מערכת פינויים",
       "accept": {
+        "text/plain": [
+          ".txt"
+        ],
         "application/x-evac": [
           ".evac"
         ],
