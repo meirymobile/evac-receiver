@@ -13163,7 +13163,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var cleanId = String(parsedData.evacId || "0").replace(/[^0-9A-Za-z]/g, "") || "0";
                 var fileName = "EVAC_AUDIT_" + cleanId + "_" + stamp + (withPhotos ? "" : "_TEXTONLY") + ".txt";
 
-                var txtBlob = new Blob([txtContent], { type: "text/plain;charset=utf-8" });
+                // Always include UTF-8 BOM (\uFEFF) so Windows, Outlook, DLP gateways and IE11 HTA never misread Hebrew as Windows-1255/ANSI
+                var txtBlob = new Blob(["\uFEFF" + txtContent], { type: "text/plain;charset=utf-8" });
 
                 function onExportDone(msg) {
                     persistCurrentEvac(true, function() {
@@ -13174,7 +13175,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                 if (navigator.share && navigator.canShare) {
                     try {
-                        var txtFile = new File([txtBlob], fileName, { type: "text/plain" });
+                        var txtFile = new File([txtBlob], fileName, { type: "text/plain;charset=utf-8" });
                         if (navigator.canShare({ files: [txtFile] })) {
                             navigator.share({
                                 files: [txtFile],
