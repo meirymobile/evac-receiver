@@ -2,6 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1243,6 +1244,59 @@
             font-weight: 800;
             text-align: center;
         }
+        /* Closing Forms OCR View (v3.5) */
+        .cf-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-main);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+            box-shadow: var(--shadow-card);
+        }
+        .cf-title { font-size: 16px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px; }
+        .cf-sub { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.4; }
+        .cf-ocr-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+        .cf-ocr-btn-primary {
+            flex: 1; min-width: 170px; background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: #fff; border: none; border-radius: 12px; padding: 12px 14px;
+            font-size: 14px; font-weight: 800; text-align: center; cursor: pointer; display: block; margin: 0;
+        }
+        .cf-ocr-btn-secondary {
+            background: var(--badge-bg); color: var(--text-primary);
+            border: 1px solid var(--border-main); border-radius: 12px; padding: 12px 12px;
+            font-size: 13px; font-weight: 700; text-align: center; cursor: pointer; display: block; margin: 0;
+        }
+        .cf-status-bar {
+            display: none; font-size: 12px; font-weight: 700; border-radius: 10px;
+            padding: 8px 10px; margin-bottom: 10px; line-height: 1.45;
+        }
+        .cf-status-bar.info { display: block; background: rgba(56,189,248,0.15); color: var(--accent-sky); border: 1px solid rgba(56,189,248,0.4); }
+        .cf-status-bar.ok { display: block; background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.4); }
+        .cf-status-bar.warn { display: block; background: rgba(245,158,11,0.16); color: #f59e0b; border: 1px solid rgba(245,158,11,0.5); }
+        .cf-field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .cf-field-full { grid-column: 1 / -1; }
+        .cf-label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px; }
+        .cf-input {
+            width: 100%; background: var(--input-bg); color: var(--text-primary);
+            border: 1.5px solid var(--border-main); border-radius: 10px; padding: 10px 11px;
+            font-size: 15px; font-weight: 700; outline: none;
+        }
+        .cf-input:focus { border-color: var(--accent-sky); }
+        .cf-input.cf-warn { border-color: #f59e0b; background: rgba(245,158,11,0.08); }
+        .cf-input.cf-ok { border-color: #10b981; }
+        .cf-preview-wrap {
+            display: none; position: relative; margin-bottom: 10px; text-align: center;
+            background: var(--input-bg); border: 1px solid var(--border-main); border-radius: 10px; padding: 6px;
+        }
+        .cf-preview-wrap img { max-height: 170px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: pointer; }
+        .cf-item-card {
+            background: var(--bg-card); border: 1px solid var(--border-main); border-radius: 12px;
+            padding: 11px; margin-bottom: 8px; display: flex; gap: 10px; align-items: flex-start;
+        }
+        .cf-item-thumb { width: 58px; height: 74px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-main); flex-shrink: 0; cursor: pointer; }
+        .cf-item-body { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; }
+        .cf-seal-helper { display: flex; gap: 6px; margin-top: 6px; align-items: center; }
+        .cf-seal-helper input { flex: 1; padding: 6px 8px; font-size: 13px; }
     </style>
 </head>
 <body>
@@ -1253,7 +1307,7 @@
             <span class="app-icon">📡</span>
             <div>
                 <div class="app-title">מקלט שידור אופטי</div>
-                <div class="app-subtitle">מערכת פינויים v3.2 | מקלט לא מקוון</div>
+                <div class="app-subtitle">מערכת פינויים v3.5 | מקלט + OCR אופליין</div>
             </div>
         </div>
         <div class="header-actions">
@@ -1459,6 +1513,112 @@
             <div id="topicsContainer"></div>
         </section>
 
+        <!-- VIEW 3: CLOSING FORMS SCANNER (OFFLINE OCR v3.5) -->
+        <section id="viewClosingForms" style="display: none; padding-bottom: 76px;">
+            <div class="cf-card">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                    <div>
+                        <div class="cf-title">📋 טפסי סגירת פינוי (OCR אופליין)</div>
+                        <div class="cf-sub">צלם טופס פינוי אחד או יותר (ריבוי משאיות) — הספרות נשלפות אוטומטית על המכשיר ללא שרת.</div>
+                    </div>
+                </div>
+
+                <!-- Optional Evacuation Association -->
+                <div style="margin-bottom:10px;">
+                    <label class="cf-label" for="selClosingEvacLink"><span>🔗 שיוך לפינוי (אופציונלי — ניתן לשייך גם במחשב):</span></label>
+                    <select id="selClosingEvacLink" class="cf-input" style="font-size:13px; padding:8px 10px;" onchange="App.onClosingEvacLinkChange(this.value)">
+                        <option value="">-- ללא שיוך מראש (שיוך בעת הקליטה במחשב) --</option>
+                    </select>
+                </div>
+
+                <!-- Cumulative KPI Strip -->
+                <div class="saved-hub-kpis" style="margin-bottom: 10px;">
+                    <div class="saved-kpi-pill">
+                        <div class="saved-kpi-num" id="kpiCfForms">0</div>
+                        <div class="saved-kpi-lbl">🚛 טפסים/משאיות</div>
+                    </div>
+                    <div class="saved-kpi-pill">
+                        <div class="saved-kpi-num green" id="kpiCfPallets">0</div>
+                        <div class="saved-kpi-lbl">📦 סה"כ משטחים</div>
+                    </div>
+                    <div class="saved-kpi-pill">
+                        <div class="saved-kpi-num amber" id="kpiCfSeals">0</div>
+                        <div class="saved-kpi-lbl">🔒 סגרים מזוהים</div>
+                    </div>
+                </div>
+
+                <!-- Scan Triggers -->
+                <div class="cf-ocr-btns">
+                    <label class="cf-ocr-btn-primary">
+                        📷 צלם טופס (OCR אוטומטי)
+                        <input type="file" id="inpClosingCamera" accept="image/*" capture="environment" style="display:none;" onchange="App.onClosingFormPhotoSelected(this)">
+                    </label>
+                    <label class="cf-ocr-btn-secondary">
+                        🖼️ מהגלריה
+                        <input type="file" id="inpClosingGallery" accept="image/*" style="display:none;" onchange="App.onClosingFormPhotoSelected(this)">
+                    </label>
+                </div>
+
+                <div id="cfOcrStatusBar" class="cf-status-bar"></div>
+
+                <!-- Preview Thumbnail of Current Scanned Form -->
+                <div id="cfPreviewWrap" class="cf-preview-wrap">
+                    <img id="cfPreviewImg" src="" alt="תצוגה מקדימה של טופס פינוי" onclick="App.openClosingPreviewZoom()">
+                    <div style="font-size:11px; color:var(--text-secondary); margin-top:4px;">לחץ על התמונה להגדלה ואימות ספרות</div>
+                </div>
+
+                <!-- 4 Focused Fields -->
+                <div class="cf-field-grid">
+                    <div class="cf-field-full">
+                        <label class="cf-label" for="txtCfSeals">
+                            <span>🔒 מספרי סגר <strong style="color:#ef4444;">*</strong></span>
+                            <span id="lblCfSealBadge" style="font-size:11px;"></span>
+                        </label>
+                        <input type="text" id="txtCfSeals" class="cf-input" dir="ltr" inputmode="text" placeholder="למשל: 6638406 - 6638410" oninput="App.onClosingSealsInput()">
+                        <div class="cf-seal-helper">
+                            <input type="text" id="txtCfSealStartHelp" class="cf-input" dir="ltr" inputmode="numeric" placeholder="סגר התחלה">
+                            <input type="number" id="txtCfSealQtyHelp" class="cf-input" dir="ltr" inputmode="numeric" min="1" max="50" placeholder="כמות" style="max-width:80px;">
+                            <button type="button" class="cf-ocr-btn-secondary" style="padding:7px 10px; font-size:12px;" onclick="App.applyClosingSealRangeHelper()">חשב טווח</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="cf-label" for="txtCfPallets"><span>📦 כמות משטחים <strong style="color:#ef4444;">*</strong></span></label>
+                        <input type="number" id="txtCfPallets" class="cf-input" dir="ltr" inputmode="numeric" min="1" max="500" placeholder="20">
+                    </div>
+
+                    <div>
+                        <label class="cf-label" for="txtCfDate"><span>📅 תאריך פינוי <strong style="color:#ef4444;">*</strong></span></label>
+                        <input type="date" id="txtCfDate" class="cf-input" dir="ltr">
+                    </div>
+
+                    <div class="cf-field-full">
+                        <label class="cf-label" for="txtCfTruck"><span>🚛 מספר משאית (רשות)</span></label>
+                        <input type="text" id="txtCfTruck" class="cf-input" dir="ltr" inputmode="numeric" placeholder="למשל: 75731103">
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:8px; margin-top:12px;">
+                    <button type="button" id="btnCfSaveForm" onclick="App.saveCurrentClosingForm()" style="flex:1; background:#10b981; color:#052e16; border:none; border-radius:10px; padding:11px 14px; font-size:14px; font-weight:800; cursor:pointer;">➕ הוסף טופס לרשימה</button>
+                    <button type="button" onclick="App.resetCurrentClosingDraft()" class="cf-ocr-btn-secondary" style="padding:11px 12px;">🧹 נקה</button>
+                </div>
+            </div>
+
+            <!-- Saved Truck Forms List -->
+            <div id="closingFormsListContainer"></div>
+
+            <!-- Export & Share Actions -->
+            <div id="cfExportActionsCard" class="cf-card" style="display:none;">
+                <button type="button" onclick="App.exportSafeClosingTxt(true)" style="width:100%; background:linear-gradient(135deg, #059669, #047857); color:#fff; border:none; border-radius:12px; padding:13px 16px; font-size:15px; font-weight:800; cursor:pointer; margin-bottom:8px;">
+                    📤 שתף / שלח טפסי סגירה למחשב (.txt)
+                </button>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" onclick="App.exportSafeClosingTxt(false)" class="cf-ocr-btn-secondary" style="flex:1; padding:9px; font-size:12px;">📄 שלח ללא תמונות (קובץ קל)</button>
+                    <button type="button" onclick="App.clearAllClosingForms()" style="background:rgba(239,68,68,0.14); color:#ef4444; border:1px solid rgba(239,68,68,0.35); border-radius:10px; padding:9px 12px; font-size:12px; font-weight:700; cursor:pointer;">🗑️ נקה הכל</button>
+                </div>
+            </div>
+        </section>
+
     </main>
 
     <!-- Modal: Edit Note -->
@@ -1542,11 +1702,15 @@
     <!-- Sticky Bottom Navigation Bar (Option 1) -->
     <nav id="bottomNavBar" class="bottom-nav-bar">
         <button type="button" id="navBtnSaved" class="bottom-nav-btn active" onclick="App.showSavedListView()">
-            <span>📋 פינויים שמורים</span>
+            <span>📋 פינויים</span>
             <span id="navSavedCountBadge" class="nav-count-badge">0</span>
         </button>
         <button type="button" id="navBtnNewScan" class="bottom-nav-btn" onclick="App.startNewScan()">
-            <span>➕ פינוי חדש (סריקה)</span>
+            <span>📷 סריקת QR</span>
+        </button>
+        <button type="button" id="navBtnClosingForms" class="bottom-nav-btn" onclick="App.showClosingFormsView()">
+            <span>📦 טופס סגירה</span>
+            <span id="navClosingCountBadge" class="nav-count-badge" style="display:none;">0</span>
         </button>
     </nav>
 
@@ -12481,8 +12645,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             function updateBottomNavActive(tab) {
                 var bSaved = document.getElementById("navBtnSaved");
                 var bScan = document.getElementById("navBtnNewScan");
+                var bClose = document.getElementById("navBtnClosingForms");
                 if (bSaved) bSaved.className = "bottom-nav-btn" + (tab === "saved" ? " active" : "");
                 if (bScan) bScan.className = "bottom-nav-btn" + (tab === "scan" ? " active" : "");
+                if (bClose) bClose.className = "bottom-nav-btn" + (tab === "closing" ? " active" : "");
             }
 
             function updateSavedCountBadge() {
@@ -12602,6 +12768,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 stopWaybillScanner();
                 document.getElementById("viewScanner").style.display = "none";
                 document.getElementById("viewResults").style.display = "none";
+                var vCf = document.getElementById("viewClosingForms");
+                if (vCf) vCf.style.display = "none";
                 document.getElementById("viewSavedList").style.display = "block";
                 updateBottomNavActive("saved");
                 updateStatus(false, "מוכן");
@@ -12876,6 +13044,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 initTheme();
                 initFileHandling();
                 initPwaInstallListener();
+                initClosingFormsState();
+
+                // Register offline-first Service Worker when served over HTTPS / localhost
+                try {
+                    if (typeof navigator !== "undefined" && "serviceWorker" in navigator && window.location && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+                        navigator.serviceWorker.register("./sw.js").catch(function() {});
+                    }
+                } catch (eSw) {}
 
                 // InfoSec: Strictly parse ONLY whitelisted zero-data bootstrap flags (#scan=1 / #install=1)
                 // NEVER ingest operational data from URL/hash and immediately clear hash from browser history.
@@ -13274,6 +13450,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (clrBtn) clrBtn.style.display = "none";
                 document.getElementById("viewSavedList").style.display = "none";
                 document.getElementById("viewScanner").style.display = "none";
+                var vCfR = document.getElementById("viewClosingForms");
+                if (vCfR) vCfR.style.display = "none";
                 document.getElementById("viewResults").style.display = "block";
                 updateBottomNavActive("saved");
 
@@ -14764,6 +14942,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 resetScan();
                 document.getElementById("viewSavedList").style.display = "none";
                 document.getElementById("viewResults").style.display = "none";
+                var vCfS = document.getElementById("viewClosingForms");
+                if (vCfS) vCfS.style.display = "none";
                 document.getElementById("viewScanner").style.display = "block";
                 updateBottomNavActive("scan");
                 startCamera();
@@ -14895,6 +15075,618 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     .replace(/'/g, "&#039;");
             }
 
+            // =========================================================================
+            // CLOSING FORMS SCANNER MODULE (OFFLINE PP-OCRv6_tiny WASM + DLP-SAFE EXPORT)
+            // =========================================================================
+            var CF_STORAGE_KEY = "evac_closing_forms_v1";
+            var closingFormsState = { linkedEvacId: "", linkedEvacGuid: "", linkedSite: "", forms: [] };
+            var currentClosingDraftPhoto = "";
+            var editingClosingFormIdx = -1;
+            var ocrScriptLoadPromise = null;
+
+            function getTodayIsoDate() {
+                var d = new Date();
+                var m = ("0" + (d.getMonth() + 1)).slice(-2);
+                var day = ("0" + d.getDate()).slice(-2);
+                return d.getFullYear() + "-" + m + "-" + day;
+            }
+
+            function initClosingFormsState() {
+                try {
+                    var raw = localStorage.getItem(CF_STORAGE_KEY);
+                    if (raw) {
+                        var parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.forms)) {
+                            closingFormsState = parsed;
+                        }
+                    }
+                } catch (eCfLoad) {}
+                updateClosingCountBadge();
+            }
+
+            function persistClosingFormsState() {
+                try {
+                    localStorage.setItem(CF_STORAGE_KEY, JSON.stringify(closingFormsState));
+                } catch (eQuota) {
+                    // If quota exceeded due to large photos, strip oldest photo previews gracefully
+                    try {
+                        var slim = JSON.parse(JSON.stringify(closingFormsState));
+                        for (var i = 0; i < slim.forms.length; i++) {
+                            if (slim.forms[i].photo && slim.forms[i].photo.length > 60000) {
+                                slim.forms[i].photo = "";
+                            }
+                        }
+                        localStorage.setItem(CF_STORAGE_KEY, JSON.stringify(slim));
+                    } catch (eQ2) {}
+                }
+                updateClosingCountBadge();
+            }
+
+            function updateClosingCountBadge() {
+                var b = document.getElementById("navClosingCountBadge");
+                var n = (closingFormsState && closingFormsState.forms) ? closingFormsState.forms.length : 0;
+                if (b) {
+                    b.innerText = String(n);
+                    b.style.display = n > 0 ? "inline-flex" : "none";
+                }
+            }
+
+            function validateSealRange(raw) {
+                var clean = String(raw || "").trim();
+                if (!clean) return { valid: false, status: "missing", count: 0, normalized: "", message: "" };
+                var parts = clean.split(/[,;]+/);
+                var totalCount = 0;
+                var hasWarn = false;
+                var normParts = [];
+                for (var i = 0; i < parts.length; i++) {
+                    var p = parts[i].trim();
+                    if (!p) continue;
+                    var m = p.match(/^(\d{4,12})\s*[-–—]\s*(\d{4,12})$/);
+                    if (m) {
+                        var a = parseInt(m[1], 10);
+                        var b = parseInt(m[2], 10);
+                        normParts.push(m[1] + " - " + m[2]);
+                        if (b >= a && (b - a) <= 50) {
+                            totalCount += (b - a) + 1;
+                        } else {
+                            hasWarn = true;
+                        }
+                    } else if (/^\d{4,12}$/.test(p)) {
+                        normParts.push(p);
+                        totalCount += 1;
+                    } else {
+                        normParts.push(p);
+                        hasWarn = true;
+                    }
+                }
+                if (normParts.length === 0) return { valid: false, status: "missing", count: 0, normalized: "", message: "" };
+                return {
+                    valid: true,
+                    status: hasWarn ? "warn" : "ok",
+                    count: totalCount,
+                    normalized: normParts.join(", "),
+                    message: hasWarn ? "⚠️ טווח סגרים חריג — בדוק מול התמונה" : ("✓ " + totalCount + " סגרים")
+                };
+            }
+
+            function onClosingSealsInput() {
+                var inp = document.getElementById("txtCfSeals");
+                var badge = document.getElementById("lblCfSealBadge");
+                if (!inp) return;
+                var v = validateSealRange(inp.value);
+                inp.className = "cf-input" + (v.status === "ok" ? " cf-ok" : (v.status === "warn" ? " cf-warn" : ""));
+                if (badge) {
+                    badge.innerText = v.message;
+                    badge.style.color = v.status === "ok" ? "#10b981" : (v.status === "warn" ? "#f59e0b" : "var(--text-secondary)");
+                }
+            }
+
+            function applyClosingSealRangeHelper() {
+                var sEl = document.getElementById("txtCfSealStartHelp");
+                var qEl = document.getElementById("txtCfSealQtyHelp");
+                var outEl = document.getElementById("txtCfSeals");
+                if (!sEl || !qEl || !outEl) return;
+                var startStr = String(sEl.value || "").replace(/\D/g, "");
+                var qty = parseInt(qEl.value, 10);
+                if (!startStr || startStr.length < 4) { showToast("⚠️ הזן מספר סגר התחלתי"); return; }
+                if (isNaN(qty) || qty < 1 || qty > 50) { showToast("⚠️ הזן כמות סגרים בין 1 ל-50"); return; }
+                var startNum = parseInt(startStr, 10);
+                var endNum = startNum + qty - 1;
+                var endStr = String(endNum);
+                while (endStr.length < startStr.length) endStr = "0" + endStr;
+                var rangeStr = (qty === 1) ? startStr : (startStr + " - " + endStr);
+                outEl.value = outEl.value.trim() ? (outEl.value.trim() + ", " + rangeStr) : rangeStr;
+                sEl.value = "";
+                qEl.value = "";
+                onClosingSealsInput();
+            }
+
+            function populateClosingEvacDropdown() {
+                var sel = document.getElementById("selClosingEvacLink");
+                if (!sel) return;
+                var opts = '<option value="">-- ללא שיוך מראש (שיוך בעת הקליטה במחשב) --</option>';
+                var list = savedEvacsList || [];
+                for (var i = 0; i < list.length; i++) {
+                    var ev = list[i];
+                    var key = String(ev.evacId || "") + "|" + String(ev.evacGuid || "") + "|" + String(ev.site || "");
+                    var lbl = "פינוי #" + (ev.evacId || "-") + " — " + (ev.site || "ללא אתר") + (ev.date ? (" (" + ev.date + ")") : "");
+                    opts += '<option value="' + escapeHtml(key) + '">' + escapeHtml(lbl) + '</option>';
+                }
+                sel.innerHTML = opts;
+                if (closingFormsState.linkedEvacId || closingFormsState.linkedEvacGuid) {
+                    var curKey = String(closingFormsState.linkedEvacId || "") + "|" + String(closingFormsState.linkedEvacGuid || "") + "|" + String(closingFormsState.linkedSite || "");
+                    sel.value = curKey;
+                } else if (parsedData && (parsedData.evacId || parsedData.evacGuid)) {
+                    var actKey = String(parsedData.evacId || "") + "|" + String(parsedData.evacGuid || "") + "|" + String(parsedData.site || "");
+                    sel.value = actKey;
+                    onClosingEvacLinkChange(sel.value);
+                }
+            }
+
+            function onClosingEvacLinkChange(val) {
+                var parts = String(val || "").split("|");
+                closingFormsState.linkedEvacId = parts[0] || "";
+                closingFormsState.linkedEvacGuid = parts[1] || "";
+                closingFormsState.linkedSite = parts[2] || "";
+                persistClosingFormsState();
+            }
+
+            function showClosingFormsView() {
+                stopCamera();
+                stopWaybillScanner();
+                document.getElementById("viewSavedList").style.display = "none";
+                document.getElementById("viewScanner").style.display = "none";
+                document.getElementById("viewResults").style.display = "none";
+                var vCf = document.getElementById("viewClosingForms");
+                if (vCf) vCf.style.display = "block";
+                updateBottomNavActive("closing");
+                updateStatus(false, "סגירת פינוי");
+                var dateInp = document.getElementById("txtCfDate");
+                if (dateInp && !dateInp.value) dateInp.value = getTodayIsoDate();
+                refreshSavedListFromStorage(function() {
+                    populateClosingEvacDropdown();
+                    renderClosingFormsList();
+                });
+            }
+
+            function setCfStatus(cls, msg) {
+                var el = document.getElementById("cfOcrStatusBar");
+                if (!el) return;
+                if (!msg) { el.className = "cf-status-bar"; el.innerText = ""; return; }
+                el.className = "cf-status-bar " + cls;
+                el.innerText = msg;
+            }
+
+            function ensureOfflineOcrLoaded() {
+                if (window.EvacOfflineOcr && typeof window.EvacOfflineOcr.recognizeCanvasOrBuffer === "function") {
+                    return Promise.resolve(window.EvacOfflineOcr);
+                }
+                if (ocrScriptLoadPromise) return ocrScriptLoadPromise;
+                ocrScriptLoadPromise = new Promise(function(resolve, reject) {
+                    // InfoSec: Strictly load ONLY local same-origin bundle (zero external CDN)
+                    var sc = document.createElement("script");
+                    sc.src = "./ocr/evac-ocr.bundle.js";
+                    sc.async = true;
+                    sc.onload = function() {
+                        if (window.EvacOfflineOcr) resolve(window.EvacOfflineOcr);
+                        else { ocrScriptLoadPromise = null; reject(new Error("מנוע OCR לא נטען")); }
+                    };
+                    sc.onerror = function() {
+                        ocrScriptLoadPromise = null;
+                        reject(new Error("קובץ מנוע OCR לא נמצא מקומית (ניתן להזין ידנית)"));
+                    };
+                    document.head.appendChild(sc);
+                });
+                return ocrScriptLoadPromise;
+            }
+
+            function prepareImageCanvasForOcrAndSave(file, cb) {
+                var reader = new FileReader();
+                reader.onload = function(ev) {
+                    var img = new Image();
+                    img.onload = function() {
+                        try {
+                            // 1. OCR Canvas (crisp max 1600px)
+                            var maxOcr = 1600;
+                            var sw = img.naturalWidth || img.width || 1200;
+                            var sh = img.naturalHeight || img.height || 1600;
+                            var scaleO = Math.min(1, maxOcr / Math.max(sw, sh));
+                            var ow = Math.max(1, Math.round(sw * scaleO));
+                            var oh = Math.max(1, Math.round(sh * scaleO));
+                            var ocrCanvas = document.createElement("canvas");
+                            ocrCanvas.width = ow;
+                            ocrCanvas.height = oh;
+                            var oCtx = ocrCanvas.getContext("2d", { willReadFrequently: true });
+                            oCtx.fillStyle = "#ffffff";
+                            oCtx.fillRect(0, 0, ow, oh);
+                            oCtx.drawImage(img, 0, 0, ow, oh);
+
+                            // 2. Compact Archive JPEG for DLP-safe export (<= 1100px, quality 0.72, typically 65-140KB)
+                            var maxArch = 1100;
+                            var scaleA = Math.min(1, maxArch / Math.max(sw, sh));
+                            var aw = Math.max(1, Math.round(sw * scaleA));
+                            var ah = Math.max(1, Math.round(sh * scaleA));
+                            var archCanvas = document.createElement("canvas");
+                            archCanvas.width = aw;
+                            archCanvas.height = ah;
+                            var aCtx = archCanvas.getContext("2d");
+                            aCtx.fillStyle = "#ffffff";
+                            aCtx.fillRect(0, 0, aw, ah);
+                            aCtx.drawImage(img, 0, 0, aw, ah);
+                            var dataUrl = archCanvas.toDataURL("image/jpeg", 0.72);
+                            cb(null, ocrCanvas, dataUrl);
+                        } catch (eDraw) {
+                            cb(eDraw);
+                        }
+                    };
+                    img.onerror = function() { cb(new Error("לא ניתן לקרוא את התמונה")); };
+                    img.src = ev.target.result;
+                };
+                reader.onerror = function() { cb(new Error("שגיאה בקריאת הקובץ")); };
+                reader.readAsDataURL(file);
+            }
+
+            function onClosingFormPhotoSelected(inputEl) {
+                if (!inputEl || !inputEl.files || !inputEl.files[0]) return;
+                var file = inputEl.files[0];
+                inputEl.value = "";
+                setCfStatus("info", "⏳ מכין תמונה ומפעיל מנוע OCR אופליין...");
+
+                prepareImageCanvasForOcrAndSave(file, function(err, ocrCanvas, archiveDataUrl) {
+                    if (err) {
+                        setCfStatus("warn", "⚠️ " + (err.message || "שגיאה בטעינת התמונה"));
+                        return;
+                    }
+                    currentClosingDraftPhoto = sanitizePhotoDataUri(archiveDataUrl);
+                    var prevWrap = document.getElementById("cfPreviewWrap");
+                    var prevImg = document.getElementById("cfPreviewImg");
+                    if (prevImg && prevWrap && currentClosingDraftPhoto) {
+                        prevImg.src = currentClosingDraftPhoto;
+                        prevWrap.style.display = "block";
+                    }
+
+                    var t0 = Date.now();
+                    ensureOfflineOcrLoaded().then(function(engine) {
+                        return engine.initOfflineOcr({
+                            basePath: "./ocr/",
+                            onProgress: function(msg) { setCfStatus("info", "⏳ " + msg); }
+                        }).then(function() {
+                            setCfStatus("info", "🔍 מפענח ספרות מהטופס...");
+                            return engine.recognizeCanvasOrBuffer(ocrCanvas, { basePath: "./ocr/" });
+                        }).then(function(ocrRes) {
+                            var dt = ((Date.now() - t0) / 1000).toFixed(2);
+                            var extracted = engine.extractClosingFormFields(ocrRes.lines || []);
+                            applyExtractedClosingFieldsToUI(extracted, dt);
+                        });
+                    }).catch(function(eOcr) {
+                        setCfStatus("warn", "⚠️ התמונה נשמרה, אך מנוע ה-OCR אינו זמין כאן (" + (eOcr.message || "") + ") — ניתן להזין את 4 השדות ידנית.");
+                    });
+                });
+            }
+
+            function applyExtractedClosingFieldsToUI(ex, elapsedSec) {
+                var elSeals = document.getElementById("txtCfSeals");
+                var elPallets = document.getElementById("txtCfPallets");
+                var elDate = document.getElementById("txtCfDate");
+                var elTruck = document.getElementById("txtCfTruck");
+
+                if (elSeals) {
+                    elSeals.value = ex.sealNumbers || "";
+                    onClosingSealsInput();
+                }
+                if (elPallets) {
+                    elPallets.value = ex.palletCount || "";
+                    elPallets.className = "cf-input" + (ex.palletStatus === "ok" ? " cf-ok" : " cf-warn");
+                }
+                if (elDate) {
+                    elDate.value = ex.dateIso || getTodayIsoDate();
+                    elDate.className = "cf-input" + (ex.dateStatus === "ok" ? " cf-ok" : " cf-warn");
+                }
+                if (elTruck) {
+                    elTruck.value = ex.truckNumber || "";
+                    elTruck.className = "cf-input" + (ex.truckStatus === "ok" ? " cf-ok" : (ex.truckNumber ? " cf-warn" : ""));
+                }
+
+                if (ex.warnings && ex.warnings.length > 0) {
+                    setCfStatus("warn", "⚡ OCR הושלם ב-" + elapsedSec + " שנ' • יש לאמת: " + ex.warnings.join(" | "));
+                } else {
+                    setCfStatus("ok", "✅ OCR הושלם בהצלחה ב-" + elapsedSec + " שנ'! בדוק זריז ולחץ 'הוסף טופס לרשימה'.");
+                }
+            }
+
+            function openClosingPreviewZoom() {
+                if (!currentClosingDraftPhoto) return;
+                openImageViewer(currentClosingDraftPhoto, "טופס סגירת פינוי", null, null);
+            }
+
+            function resetCurrentClosingDraft() {
+                currentClosingDraftPhoto = "";
+                editingClosingFormIdx = -1;
+                var ids = ["txtCfSeals", "txtCfPallets", "txtCfTruck", "txtCfSealStartHelp", "txtCfSealQtyHelp"];
+                for (var i = 0; i < ids.length; i++) {
+                    var el = document.getElementById(ids[i]);
+                    if (el) { el.value = ""; if (el.className.indexOf("cf-input") !== -1) el.className = "cf-input"; }
+                }
+                var dEl = document.getElementById("txtCfDate");
+                if (dEl) { dEl.value = getTodayIsoDate(); dEl.className = "cf-input"; }
+                var prevWrap = document.getElementById("cfPreviewWrap");
+                if (prevWrap) prevWrap.style.display = "none";
+                var badge = document.getElementById("lblCfSealBadge");
+                if (badge) badge.innerText = "";
+                var btn = document.getElementById("btnCfSaveForm");
+                if (btn) btn.innerText = "➕ הוסף טופס לרשימה";
+                setCfStatus("", "");
+            }
+
+            function saveCurrentClosingForm() {
+                var seals = String((document.getElementById("txtCfSeals") || {}).value || "").trim();
+                var palletsRaw = String((document.getElementById("txtCfPallets") || {}).value || "").trim();
+                var dateIso = String((document.getElementById("txtCfDate") || {}).value || "").trim();
+                var truck = String((document.getElementById("txtCfTruck") || {}).value || "").replace(/[^0-9A-Za-z\- ]/g, "").trim();
+
+                if (!seals) { showToast("⚠️ חובה להזין מספרי סגר"); return; }
+                var palletsNum = parseInt(palletsRaw, 10);
+                if (isNaN(palletsNum) || palletsNum < 1 || palletsNum > 1000) { showToast("⚠️ חובה להזין כמות משטחים תקינה"); return; }
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) { showToast("⚠️ חובה לבחור תאריך פינוי תקין"); return; }
+
+                var sealVal = validateSealRange(seals);
+                var rec = {
+                    sealNumbers: cleanSafeTxtField(sealVal.normalized || seals),
+                    sealCount: sealVal.count || 0,
+                    palletCount: palletsNum,
+                    evacDate: dateIso,
+                    truckNumber: cleanSafeTxtField(truck),
+                    photo: sanitizePhotoDataUri(currentClosingDraftPhoto),
+                    savedAt: new Date().toISOString()
+                };
+
+                if (editingClosingFormIdx >= 0 && editingClosingFormIdx < closingFormsState.forms.length) {
+                    closingFormsState.forms[editingClosingFormIdx] = rec;
+                    showToast("💾 הטופס עודכן בהצלחה!");
+                } else {
+                    closingFormsState.forms.push(rec);
+                    showToast("✅ טופס משאית #" + closingFormsState.forms.length + " נוסף לרשימה!");
+                }
+                persistClosingFormsState();
+                resetCurrentClosingDraft();
+                renderClosingFormsList();
+            }
+
+            function editClosingFormItem(idx) {
+                var f = closingFormsState.forms[idx];
+                if (!f) return;
+                editingClosingFormIdx = idx;
+                document.getElementById("txtCfSeals").value = f.sealNumbers || "";
+                document.getElementById("txtCfPallets").value = f.palletCount || "";
+                document.getElementById("txtCfDate").value = f.evacDate || getTodayIsoDate();
+                document.getElementById("txtCfTruck").value = f.truckNumber || "";
+                currentClosingDraftPhoto = sanitizePhotoDataUri(f.photo || "");
+                var prevWrap = document.getElementById("cfPreviewWrap");
+                var prevImg = document.getElementById("cfPreviewImg");
+                if (prevWrap && prevImg) {
+                    if (currentClosingDraftPhoto) { prevImg.src = currentClosingDraftPhoto; prevWrap.style.display = "block"; }
+                    else { prevWrap.style.display = "none"; }
+                }
+                var btn = document.getElementById("btnCfSaveForm");
+                if (btn) btn.innerText = "💾 שמור שינויים לטופס #" + (idx + 1);
+                onClosingSealsInput();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+
+            function deleteClosingFormItem(idx) {
+                if (!confirm("למחוק את טופס משאית #" + (idx + 1) + "?")) return;
+                closingFormsState.forms.splice(idx, 1);
+                if (editingClosingFormIdx === idx) resetCurrentClosingDraft();
+                persistClosingFormsState();
+                renderClosingFormsList();
+            }
+
+            function clearAllClosingForms() {
+                if (!closingFormsState.forms.length) return;
+                if (!confirm("למחוק את כל טפסי הסגירה מהמכשיר?")) return;
+                closingFormsState.forms = [];
+                persistClosingFormsState();
+                resetCurrentClosingDraft();
+                renderClosingFormsList();
+                showToast("🗑️ כל טפסי הסגירה נוקו");
+            }
+
+            function viewSavedClosingPhoto(idx) {
+                var f = closingFormsState.forms[idx];
+                if (!f || !f.photo) return;
+                openImageViewer(f.photo, "טופס סגירה - משאית #" + (idx + 1), null, null);
+            }
+
+            function renderClosingFormsList() {
+                var host = document.getElementById("closingFormsListContainer");
+                var expCard = document.getElementById("cfExportActionsCard");
+                var forms = closingFormsState.forms || [];
+                var totPallets = 0, totSeals = 0;
+                for (var i = 0; i < forms.length; i++) {
+                    totPallets += parseInt(forms[i].palletCount, 10) || 0;
+                    totSeals += parseInt(forms[i].sealCount, 10) || 0;
+                }
+                var kF = document.getElementById("kpiCfForms");
+                var kP = document.getElementById("kpiCfPallets");
+                var kS = document.getElementById("kpiCfSeals");
+                if (kF) kF.innerText = String(forms.length);
+                if (kP) kP.innerText = String(totPallets);
+                if (kS) kS.innerText = String(totSeals);
+                if (expCard) expCard.style.display = forms.length > 0 ? "block" : "none";
+                if (!host) return;
+
+                if (forms.length === 0) {
+                    host.innerHTML = '<div class="cf-card" style="text-align:center; color:var(--text-secondary); font-size:13px;">טרם נוספו טפסי סגירה. צלם טופס למעלה או הזן ידנית.</div>';
+                    return;
+                }
+
+                var html = "";
+                for (var j = 0; j < forms.length; j++) {
+                    var item = forms[j];
+                    var safeThumb = sanitizePhotoDataUri(item.photo || "");
+                    var dParts = String(item.evacDate || "").split("-");
+                    var dispDate = dParts.length === 3 ? (dParts[2] + "/" + dParts[1] + "/" + dParts[0]) : (item.evacDate || "-");
+                    html += '<div class="cf-item-card">' +
+                        (safeThumb
+                            ? ('<img class="cf-item-thumb" src="' + safeThumb + '" alt="טופס" onclick="App.viewSavedClosingPhoto(' + j + ')">')
+                            : '<div class="cf-item-thumb" style="display:flex;align-items:center;justify-content:center;background:var(--input-bg);font-size:22px;">📄</div>') +
+                        '<div class="cf-item-body">' +
+                            '<div style="font-weight:800; color:var(--accent-sky); margin-bottom:2px;">🚛 משאית / טופס #' + (j + 1) + (item.truckNumber ? (' • ' + escapeHtml(item.truckNumber)) : '') + '</div>' +
+                            '<div><strong>🔒 סגרים:</strong> <span dir="ltr" style="font-family:monospace; font-weight:700;">' + escapeHtml(item.sealNumbers) + '</span>' + (item.sealCount ? (' <span style="color:#10b981;">(' + item.sealCount + ')</span>') : '') + '</div>' +
+                            '<div><strong>📦 משטחים:</strong> ' + escapeHtml(String(item.palletCount)) + ' &nbsp;|&nbsp; <strong>📅 תאריך:</strong> ' + escapeHtml(dispDate) + '</div>' +
+                            '<div style="display:flex; gap:6px; margin-top:6px;">' +
+                                '<button type="button" onclick="App.editClosingFormItem(' + j + ')" class="cf-ocr-btn-secondary" style="padding:4px 9px; font-size:11.5px;">✏️ ערוך</button>' +
+                                '<button type="button" onclick="App.deleteClosingFormItem(' + j + ')" style="background:rgba(239,68,68,0.14); color:#ef4444; border:1px solid rgba(239,68,68,0.35); border-radius:8px; padding:4px 9px; font-size:11.5px; font-weight:700; cursor:pointer;">🗑️ מחק</button>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>';
+                }
+                host.innerHTML = html;
+            }
+
+            function buildSafeClosingTxtContent(stateObj, includePhotos) {
+                var st = stateObj || closingFormsState;
+                var forms = (st && Array.isArray(st.forms)) ? st.forms : [];
+                var now = new Date();
+                var pad = function(n) { return n < 10 ? "0" + n : "" + n; };
+                var expAt = pad(now.getDate()) + "/" + pad(now.getMonth() + 1) + "/" + now.getFullYear() + " " + pad(now.getHours()) + ":" + pad(now.getMinutes());
+                var totPallets = 0;
+                for (var k = 0; k < forms.length; k++) totPallets += parseInt(forms[k].palletCount, 10) || 0;
+
+                var lines = [];
+                lines.push("EVAC_CLOSING_FORMAT: 1");
+                lines.push("EVAC_ID: " + cleanSafeTxtField(st.linkedEvacId || ""));
+                lines.push("EVAC_GUID: " + cleanSafeTxtField(st.linkedEvacGuid || ""));
+                lines.push("SITE: " + cleanSafeTxtField(st.linkedSite || ""));
+                lines.push("EXPORTED_AT: " + expAt);
+                lines.push("TOTAL_FORMS: " + forms.length);
+                lines.push("TOTAL_PALLETS: " + totPallets);
+                lines.push("INCLUDE_PHOTOS: " + (includePhotos ? "1" : "0"));
+
+                for (var i = 0; i < forms.length; i++) {
+                    var f = forms[i];
+                    lines.push("BEGIN_CLOSING_FORM");
+                    lines.push("TRUCK_INDEX: " + (i + 1));
+                    lines.push("SEAL_NUMBERS: " + cleanSafeTxtField(f.sealNumbers || ""));
+                    lines.push("PALLET_COUNT: " + cleanSafeTxtField(String(parseInt(f.palletCount, 10) || 0)));
+                    lines.push("EVAC_DATE: " + cleanSafeTxtField(f.evacDate || ""));
+                    lines.push("TRUCK_NUMBER: " + cleanSafeTxtField(f.truckNumber || ""));
+                    if (includePhotos && f.photo) {
+                        var pLines = encodePhotoToCleanLines(f.photo);
+                        if (pLines.length > 0) {
+                            lines.push("BEGIN_FORM_PHOTO");
+                            for (var pi = 0; pi < pLines.length; pi++) lines.push(pLines[pi]);
+                            lines.push("END_FORM_PHOTO");
+                        }
+                    }
+                    lines.push("END_CLOSING_FORM");
+                }
+                lines.push("END_CLOSING");
+                return lines.join("\r\n");
+            }
+
+            function parseSafeClosingTxtContent(rawText) {
+                if (!rawText) return null;
+                var cleanRaw = String(rawText).replace(/^\uFEFF/, "");
+                var lines = cleanRaw.split(/\r?\n/);
+                var validHdr = false;
+                for (var h = 0; h < Math.min(lines.length, 5); h++) {
+                    if (lines[h].trim() === "EVAC_CLOSING_FORMAT: 1") { validHdr = true; break; }
+                }
+                if (!validHdr) return null;
+
+                var out = { linkedEvacId: "", linkedEvacGuid: "", linkedSite: "", exportedAt: "", forms: [] };
+                var cur = null;
+                var inPhoto = false;
+                var photoBuf = [];
+
+                for (var i = 0; i < lines.length; i++) {
+                    var ln = lines[i].trim();
+                    if (!ln) continue;
+                    if (inPhoto) {
+                        if (ln === "END_FORM_PHOTO") {
+                            if (cur && photoBuf.length > 0) {
+                                var joined = photoBuf.join("").replace(/[^A-Za-z0-9\-_]/g, "");
+                                if (joined) {
+                                    var std = joined.replace(/-/g, "+").replace(/_/g, "/");
+                                    while (std.length % 4 !== 0) std += "=";
+                                    cur.photo = "data:image/jpeg;base64," + std;
+                                }
+                            }
+                            inPhoto = false;
+                            photoBuf = [];
+                        } else {
+                            photoBuf.push(ln);
+                        }
+                        continue;
+                    }
+                    if (ln === "BEGIN_CLOSING_FORM") {
+                        cur = { truckIndex: out.forms.length + 1, sealNumbers: "", palletCount: 0, evacDate: "", truckNumber: "", photo: "" };
+                    } else if (ln === "END_CLOSING_FORM") {
+                        if (cur) out.forms.push(cur);
+                        cur = null;
+                    } else if (ln === "BEGIN_FORM_PHOTO") {
+                        inPhoto = true;
+                        photoBuf = [];
+                    } else if (ln.indexOf("EVAC_ID:") === 0) out.linkedEvacId = ln.substring(8).trim();
+                    else if (ln.indexOf("EVAC_GUID:") === 0) out.linkedEvacGuid = ln.substring(10).trim();
+                    else if (ln.indexOf("SITE:") === 0) out.linkedSite = ln.substring(5).trim();
+                    else if (ln.indexOf("EXPORTED_AT:") === 0) out.exportedAt = ln.substring(12).trim();
+                    else if (cur) {
+                        if (ln.indexOf("TRUCK_INDEX:") === 0) cur.truckIndex = parseInt(ln.substring(12).trim(), 10) || cur.truckIndex;
+                        else if (ln.indexOf("SEAL_NUMBERS:") === 0) cur.sealNumbers = ln.substring(13).trim();
+                        else if (ln.indexOf("PALLET_COUNT:") === 0) cur.palletCount = parseInt(ln.substring(13).trim(), 10) || 0;
+                        else if (ln.indexOf("EVAC_DATE:") === 0) cur.evacDate = ln.substring(10).trim();
+                        else if (ln.indexOf("TRUCK_NUMBER:") === 0) cur.truckNumber = ln.substring(13).trim();
+                    }
+                }
+                return out;
+            }
+
+            function exportSafeClosingTxt(includePhotos) {
+                if (!closingFormsState.forms || closingFormsState.forms.length === 0) {
+                    showToast("⚠️ אין טפסי סגירה לשיתוף");
+                    return;
+                }
+                var txt = buildSafeClosingTxtContent(closingFormsState, includePhotos !== false);
+                var now = new Date();
+                var dStamp = now.getFullYear() + ("0" + (now.getMonth() + 1)).slice(-2) + ("0" + now.getDate()).slice(-2);
+                var evacTag = closingFormsState.linkedEvacId ? ("_EVAC" + closingFormsState.linkedEvacId) : "";
+                var fileName = "EVAC_CLOSING" + evacTag + "_" + dStamp + ".txt";
+                var blob = new Blob(["\uFEFF" + txt], { type: "text/plain;charset=utf-8" });
+
+                if (navigator.share && navigator.canShare) {
+                    try {
+                        var fileObj = new File([blob], fileName, { type: "text/plain" });
+                        if (navigator.canShare({ files: [fileObj] })) {
+                            navigator.share({
+                                files: [fileObj],
+                                title: "טפסי סגירת פינוי (" + closingFormsState.forms.length + " משאיות)",
+                                text: "טופס סגירת פינוי לקליטה במערכת"
+                            }).then(function() {
+                                showToast("✅ טפסי הסגירה שותפו בהצלחה!");
+                            }).catch(function(eSh) {
+                                if (eSh && eSh.name !== "AbortError") downloadClosingBlob(blob, fileName);
+                            });
+                            return;
+                        }
+                    } catch (eShare) {}
+                }
+                downloadClosingBlob(blob, fileName);
+            }
+
+            function downloadClosingBlob(blob, fileName) {
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement("a");
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function() { URL.revokeObjectURL(url); }, 3000);
+                showToast("📥 הקובץ " + fileName + " ירד למכשיר!");
+            }
+
             return {
                 init: init,
                 onViewportClick: onViewportClick,
@@ -14944,7 +15736,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 openSavedEvacuation: openSavedEvacuation,
                 quickExportSaved: quickExportSaved,
                 deleteSavedEvacuation: deleteSavedEvacuation,
-                clearSentEvacuations: clearSentEvacuations
+                clearSentEvacuations: clearSentEvacuations,
+                showClosingFormsView: showClosingFormsView,
+                onClosingEvacLinkChange: onClosingEvacLinkChange,
+                onClosingFormPhotoSelected: onClosingFormPhotoSelected,
+                onClosingSealsInput: onClosingSealsInput,
+                applyClosingSealRangeHelper: applyClosingSealRangeHelper,
+                openClosingPreviewZoom: openClosingPreviewZoom,
+                resetCurrentClosingDraft: resetCurrentClosingDraft,
+                saveCurrentClosingForm: saveCurrentClosingForm,
+                editClosingFormItem: editClosingFormItem,
+                deleteClosingFormItem: deleteClosingFormItem,
+                clearAllClosingForms: clearAllClosingForms,
+                viewSavedClosingPhoto: viewSavedClosingPhoto,
+                exportSafeClosingTxt: exportSafeClosingTxt,
+                buildSafeClosingTxtContent: buildSafeClosingTxtContent,
+                parseSafeClosingTxtContent: parseSafeClosingTxtContent,
+                validateSealRange: validateSealRange
             };
         })();
 
