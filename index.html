@@ -1576,7 +1576,11 @@
                             <span>🔒 מספרי סגר <strong style="color:#ef4444;">*</strong></span>
                             <span id="lblCfSealBadge" style="font-size:11px;"></span>
                         </label>
-                        <input type="text" id="txtCfSeals" class="cf-input" dir="ltr" inputmode="text" placeholder="למשל: 6638406 - 6638410" oninput="App.onClosingSealsInput()">
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <input type="text" id="txtCfSeals" class="cf-input" dir="ltr" inputmode="numeric" pattern="[0-9\-\s,]*" placeholder="למשל: 6638406 - 6638410" oninput="App.onClosingSealsInput()" style="flex:1;">
+                            <button type="button" class="cf-ocr-btn-secondary" style="padding:10px 12px; font-size:16px; font-weight:900; min-width:42px;" onclick="App.insertClosingSealSep(' - ')" title="הוסף מקף לטווח סגרים">–</button>
+                            <button type="button" class="cf-ocr-btn-secondary" style="padding:10px 11px; font-size:16px; font-weight:900; min-width:40px;" onclick="App.insertClosingSealSep(', ')" title="הוסף פסיק לסגר נוסף">,</button>
+                        </div>
                         <div class="cf-seal-helper">
                             <input type="text" id="txtCfSealStartHelp" class="cf-input" dir="ltr" inputmode="numeric" placeholder="סגר התחלה">
                             <input type="number" id="txtCfSealQtyHelp" class="cf-input" dir="ltr" inputmode="numeric" min="1" max="50" placeholder="כמות" style="max-width:80px;">
@@ -15183,6 +15187,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
             }
 
+            function insertClosingSealSep(sep) {
+                var inp = document.getElementById("txtCfSeals");
+                if (!inp) return;
+                var cur = String(inp.value || "").replace(/\s+$/, "");
+                if (!cur) { inp.focus(); return; }
+                inp.value = cur + sep;
+                onClosingSealsInput();
+                inp.focus();
+            }
+
             function applyClosingSealRangeHelper() {
                 var sEl = document.getElementById("txtCfSealStartHelp");
                 var qEl = document.getElementById("txtCfSealQtyHelp");
@@ -15743,6 +15757,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 onClosingEvacLinkChange: onClosingEvacLinkChange,
                 onClosingFormPhotoSelected: onClosingFormPhotoSelected,
                 onClosingSealsInput: onClosingSealsInput,
+                insertClosingSealSep: insertClosingSealSep,
                 applyClosingSealRangeHelper: applyClosingSealRangeHelper,
                 openClosingPreviewZoom: openClosingPreviewZoom,
                 resetCurrentClosingDraft: resetCurrentClosingDraft,
