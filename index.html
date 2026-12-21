@@ -13563,6 +13563,228 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     card.className = "topic-group-card" + (topic.isApproved ? " approved" : "");
 
                     var header = document.createElement("div");
+                    header.className = "topic-group-header";
+                    header.innerHTML = '' +
+                        '<div class="topic-header-title">' +
+                            '<span>' + (topic.isApproved ? '✔️' : '📦') + '</span> ' + escapeHtml(topic.name) +
+                            '<span class="topic-count">' + matchingCargoes.length + ' פריטים</span>' +
+                        '</div>' +
+                        '<label class="topic-approval-check" onclick="event.stopPropagation()">' +
+                            '<input type="checkbox" ' + (topic.isApproved ? 'checked' : '') + ' onchange="App.toggleTopicApproval(' + t + ', this.checked)">' +
+                            '<span>' + (topic.isApproved ? 'מאושר כתקין ✔️' : 'סמן כתקין') + '</span>' +
+                        '</label>';
+                    card.appendChild(header);
+
+                    if (topic.instructions) {
+                        var instr = document.createElement("div");
+                        instr.className = "topic-instructions-box";
+                        instr.innerHTML = '<strong>⚠️ הנחיות סיווג:</strong> ' + escapeHtml(topic.instructions);
+                        card.appendChild(instr);
+                    }
+
+                    var listWrap = document.createElement("div");
+                    listWrap.className = "cargo-items-list";
+
+                    for (var m = 0; m < matchingCargoes.length; m++) {
+                        var itemObj = matchingCargoes[m];
+                        var item = itemObj.cargo;
+                        var origCargoIdx = itemObj.originalIdx;
+
+                        var effStatus = getEffectiveItemAuditStatus(topic, item);
+                        var isScanHighlight = !!(activeScanKeyMap && activeScanKeyMap[t + ":" + origCargoIdx]);
+                        var row = document.createElement("div");
+                        row.setAttribute("data-cargo-key", t + ":" + origCargoIdx);
+                        row.className = "cargo-item-row" +
+                            (effStatus === "OK" ? " status-ok" : (effStatus === "ISSUE" ? " status-issue" : "")) +
+                            (isScanHighlight ? " scan-highlight" : "");
+
+                        var photoThumbHtml = '';
+                        if (item.photo) {
+                            var safeItemSrc = sanitizePhotoDataUri(item.photo);
+                            if (safeItemSrc) {
+                                photoThumbHtml = '<img src="' + escapeHtml(safeItemSrc) + '" class="item-photo-preview" onclick="App.openImageViewer(\'item\', ' + t + ', ' + origCargoIdx + ')" title="צפה בתמונה">';
+                            }
+                        }
+
+                        var commentHtml = '';
+                        if (item.comment) {
+                            commentHtml = '<div class="cargo-comment-pill ' + (item.isCustomComment ? 'custom-added' : '') + '" onclick="App.openEditNoteModal(' + t + ', ' + origCargoIdx + ')" title="לחץ לעריכת הערה">💬 ' + escapeHtml(item.comment) + '</div>';
+                        } else {
+                            commentHtml = '<button type="button" class="btn-mini" onclick="App.openEditNoteModal(' + t + ', ' + origCargoIdx + ')">+ הערה</button>';
+                        }
+
+                        var itemStatusHtml = '' +
+                            '<div class="item-status-group">' +
+                                '<button type="button" class="btn-status-pill' + (effStatus === 'OK' ? ' active-ok' : '') + '" onclick="App.setItemAuditStatus(' + t + ', ' + origCargoIdx + ', \'OK\')" title="סמן שט&quot;מ זה כתקין">✓ תקין</button>' +
+                                '<button type="button" class="btn-status-pill' + (effStatus === 'ISSUE' ? ' active-issue' : '') + '" onclick="App.setItemAuditStatus(' + t + ', ' + origCargoIdx + ', \'ISSUE\')" title="סמן שט&quot;מ זה כנדרש טיפול">⚠ לטיפול</button>' +
+                            '</div>';
+
+                        var actionsHtml = '' +
+                            '<div class="cargo-actions-row">' +
+                                itemStatusHtml +
+                                photoThumbHtml +
+                                '<label class="btn-mini" title="צלם / הוסף תמונה לשטר זה">' +
+                                    '📷' +
+                                    '<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="App.onItemPhotoSelected(' + t + ', ' + origCargoIdx + ', this)">' +
+                                '</label>' +
+                                '<button type="button" class="btn-mini" onclick="App.copyText(\'' + escapeHtml(String(item.waybill || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")) + '\')" title="העתק שטר">📋</button>' +
+                            '</div>';
+
+                        var infoHtml = '' +
+                            '<div class="cargo-waybill-wrap">' +
+                                '<div class="cargo-waybill" onclick="App.openEditNoteModal(' + t + ', ' + origCargoIdx + ')" title="לחץ לעריכת הערה לשטר זה">' +
+                                    escapeHtml(item.waybill) +
+                                '</div>' +
+                                (item.row ? '<span class="cargo-row-num">שורת מקור: ' + escapeHtml(item.row) + '</span>' : '') +
+                            '</div>';
+
+                        row.innerHTML = infoHtml + commentHtml + actionsHtml;
+                        listWrap.appendChild(row);
+                    }
+
+                    card.appendChild(listWrap);
+                    container.appendChild(card);
+                }
+
+                if (container.children.length === 0) {
+                    container.innerHTML = '<div style="text-align: center; padding: 30px; color: var(--text-secondary);">לא נמצאו מטענים התואמים לחיפוש</div>';
+                }
+            }
+
+            function syncTopicApprovalFromItems(topic) {
+                if (!topic || !topic.cargoes || topic.cargoes.length === 0) return;
+                var allOk = true;
+                for (var i = 0; i < topic.cargoes.length; i++) {
+                    if (String(topic.cargoes[i].auditStatus || "").toUpperCase() !== "OK") {
+                        allOk = false;
+                        break;
+                    }
+                }
+                topic.isApproved = allOk;
+            }
+
+            function setItemAuditStatus(topicIdx, cargoIdx, nextStatus) {
+                if (!parsedData || !parsedData.topics || !parsedData.topics[topicIdx]) return;
+                var topic = parsedData.topics[topicIdx];
+                var item = topic.cargoes ? topic.cargoes[cargoIdx] : null;
+                if (!item) return;
+
+                var currentEff = getEffectiveItemAuditStatus(topic, item);
+                var target = String(nextStatus || "").toUpperCase();
+                // Tapping the active status toggles it back to unmarked ("PENDING")
+                if (currentEff === target) {
+                    item.auditStatus = "PENDING";
+                    topic.isApproved = false;
+                } else {
+                    item.auditStatus = target;
+                    syncTopicApprovalFromItems(topic);
+                }
+
+                renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
+                persistCurrentEvac(false);
+                if (item.auditStatus === "OK") showToast("🟢 שט\"מ " + item.waybill + " סומן כתקין");
+                else if (item.auditStatus === "ISSUE") showToast("🔴 שט\"מ " + item.waybill + " סומן כנדרש טיפול");
+                else showToast("⚪ סימון שט\"מ " + item.waybill + " בוטל");
+            }
+
+            function toggleTopicApproval(topicIdx, isChecked) {
+                if (parsedData && parsedData.topics && parsedData.topics[topicIdx]) {
+                    var topic = parsedData.topics[topicIdx];
+                    topic.isApproved = isChecked;
+                    var list = topic.cargoes || [];
+                    for (var i = 0; i < list.length; i++) {
+                        if (isChecked) {
+                            if (String(list[i].auditStatus || "").toUpperCase() !== "ISSUE") {
+                                list[i].auditStatus = "OK";
+                            }
+                        } else {
+                            if (String(list[i].auditStatus || "").toUpperCase() === "OK") {
+                                list[i].auditStatus = "PENDING";
+                            }
+                        }
+                    }
+                    syncTopicApprovalFromItems(topic);
+                    renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
+                    persistCurrentEvac(false);
+                    showToast(isChecked ? "✔️ כל השט\"מים בנושא סומנו כתקין" : "הסימון בוטל ונשמר");
+                }
+            }
+
+            function openEditNoteModal(topicIdx, cargoIdx) {
+                editingTopicIdx = topicIdx;
+                editingCargoIdx = cargoIdx;
+                var item = parsedData.topics[topicIdx].cargoes[cargoIdx];
+
+                document.getElementById("lblEditNoteAwb").innerText = item.waybill;
+                document.getElementById("txtEditNoteInput").value = item.comment || "";
+                document.getElementById("modalEditNote").style.display = "flex";
+                document.getElementById("txtEditNoteInput").focus();
+            }
+
+            function closeEditNoteModal() {
+                document.getElementById("modalEditNote").style.display = "none";
+                editingTopicIdx = -1;
+                editingCargoIdx = -1;
+            }
+
+            function appendQuickTag(tagText) {
+                var txt = document.getElementById("txtEditNoteInput");
+                if (txt.value.trim()) {
+                    txt.value += " | " + tagText;
+                } else {
+                    txt.value = tagText;
+                }
+            }
+
+            function saveEditedNote() {
+                if (editingTopicIdx >= 0 && editingCargoIdx >= 0) {
+                    var val = document.getElementById("txtEditNoteInput").value.trim();
+                    var item = parsedData.topics[editingTopicIdx].cargoes[editingCargoIdx];
+                    item.comment = val;
+                    item.isCustomComment = true;
+                    closeEditNoteModal();
+                    renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
+                    persistCurrentEvac(false);
+                    showToast("ההערה נשמרה בנייד 💾");
+                }
+            }
+
+            function onItemPhotoSelected(topicIdx, cargoIdx, input) {
+                if (!input.files || input.files.length === 0) return;
+                var file = input.files[0];
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    compressPhotoDataUrl(e.target.result, 1280, 0.72, function(finalDataUrl) {
+                        parsedData.topics[topicIdx].cargoes[cargoIdx].photo = finalDataUrl;
+                        renderTopics(parsedData.topics, document.getElementById("txtSearchCargo").value);
+                        persistCurrentEvac(false);
+                        showToast("📷 תמונה צורפה לשטר ונשמרה בנייד!");
+                    });
+                };
+                reader.readAsDataURL(file);
+                input.value = "";
+            }
+
+            function openImageViewer(type, topicIdx, cargoIdx, generalPhotoIdx) {
+                viewingType = type;
+                viewingTopicIdx = topicIdx;
+                viewingCargoIdx = cargoIdx;
+                viewingGeneralPhotoIdx = generalPhotoIdx;
+
+                var imgSrc = "";
+                var title = "";
+
+                if (type === "general") {
+                    imgSrc = parsedData.generalPhotos[generalPhotoIdx];
+                    title = "תמונה כללית מס׳ " + (generalPhotoIdx + 1);
+                } else {
+                    var item = parsedData.topics[topicIdx].cargoes[cargoIdx];
+                    imgSrc = item.photo;
+                    title = "תמונת שטר מטען: " + item.waybill;
+                }
+
+                var safeImgSrc = sanitizePhotoDataUri(imgSrc);
+                if (!safeImgSrc) {
                     showToast("⚠️ לא ניתן להציג תמונה לא תקינה");
                     return;
                 }
