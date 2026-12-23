@@ -13167,10 +13167,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                     navigator.mediaDevices.getUserMedia(constraints)
                         .then(function(stream) {
+                            var vsEl = document.getElementById("viewScanner");
+                            if (!vsEl || vsEl.style.display === "none") {
+                                // User already left scanner view before camera permission resolved — stop immediately!
+                                try { stream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); } catch(e){}
+                                return;
+                            }
                             currentStream = stream;
                             video.srcObject = stream;
+                            video.muted = true;
                             video.setAttribute("playsinline", true);
-                            video.play();
+                            video.setAttribute("muted", true);
+                            try {
+                                var pPlay = video.play();
+                                if (pPlay && typeof pPlay.catch === "function") pPlay.catch(function(){});
+                            } catch(ePl) {}
 
                             try {
                                 var track = stream.getVideoTracks()[0];
@@ -13209,6 +13220,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     });
                     currentStream = null;
                 }
+                torchTrack = null;
+                isTorchOn = false;
+                try {
+                    if (video) video.srcObject = null;
+                    var btnT = document.getElementById("btnTorch");
+                    if (btnT) btnT.style.display = "none";
+                } catch(eStV) {}
                 updateStatus(false, "מושהה");
             }
 
@@ -14942,11 +14960,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
 
             function copyText(str) {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(str).then(function() {
-                        showToast("📋 הועתק ללוח!");
-                    });
-                } else {
+                var fallbackCopy = function() {
                     var ta = document.createElement("textarea");
                     ta.value = str;
                     ta.style.position = "fixed";
@@ -14958,6 +14972,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         showToast("📋 הועתק ללוח!");
                     } catch(e){}
                     document.body.removeChild(ta);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    try {
+                        navigator.clipboard.writeText(str).then(function() {
+                            showToast("📋 הועתק ללוח!");
+                        }).catch(fallbackCopy);
+                    } catch (eClip) {
+                        fallbackCopy();
+                    }
+                } else {
+                    fallbackCopy();
                 }
             }
 
@@ -15511,7 +15536,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             function deleteClosingFormItem(idx) {
                 if (!confirm("למחוק את טופס משאית #" + (idx + 1) + "?")) return;
                 closingFormsState.forms.splice(idx, 1);
-                if (editingClosingFormIdx === idx) resetCurrentClosingDraft();
+                if (editingClosingFormIdx === idx) {
+                    resetCurrentClosingDraft();
+                } else if (editingClosingFormIdx > idx) {
+                    editingClosingFormIdx--;
+                    var btnEd = document.getElementById("btnCfSaveForm");
+                    if (btnEd) btnEd.innerText = "💾 שמור שינויים לטופס #" + (editingClosingFormIdx + 1);
+                }
                 persistClosingFormsState();
                 renderClosingFormsList();
             }
