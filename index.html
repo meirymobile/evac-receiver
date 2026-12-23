@@ -1590,7 +1590,7 @@
 
                     <div>
                         <label class="cf-label" for="txtCfPallets"><span>📦 כמות משטחים <strong style="color:#ef4444;">*</strong></span></label>
-                        <input type="number" id="txtCfPallets" class="cf-input" dir="ltr" inputmode="numeric" min="1" max="500" placeholder="20">
+                        <input type="number" id="txtCfPallets" class="cf-input" dir="ltr" inputmode="numeric" min="1" max="1000" placeholder="20">
                     </div>
 
                     <div>
@@ -13777,14 +13777,26 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                 var imgSrc = "";
                 var title = "";
+                var showDeleteBtn = true;
 
-                if (type === "general") {
-                    imgSrc = parsedData.generalPhotos[generalPhotoIdx];
+                if (type === "closing") {
+                    imgSrc = topicIdx || "";
+                    title = cargoIdx || "טופס סגירת פינוי";
+                    showDeleteBtn = false;
+                } else if (typeof type === "string" && type.indexOf("data:image/") === 0) {
+                    // Backward-compatible direct DataURL preview (read-only)
+                    viewingType = "closing";
+                    imgSrc = type;
+                    title = (typeof topicIdx === "string" && topicIdx) ? topicIdx : "תצוגת תמונה";
+                    showDeleteBtn = false;
+                } else if (type === "general") {
+                    imgSrc = parsedData && parsedData.generalPhotos ? parsedData.generalPhotos[generalPhotoIdx] : "";
                     title = "תמונה כללית מס׳ " + (generalPhotoIdx + 1);
                 } else {
-                    var item = parsedData.topics[topicIdx].cargoes[cargoIdx];
-                    imgSrc = item.photo;
-                    title = "תמונת שטר מטען: " + item.waybill;
+                    var item = (parsedData && parsedData.topics && parsedData.topics[topicIdx] && parsedData.topics[topicIdx].cargoes)
+                        ? parsedData.topics[topicIdx].cargoes[cargoIdx] : null;
+                    imgSrc = item ? item.photo : "";
+                    title = item ? ("תמונת שטר מטען: " + item.waybill) : "תמונת שטר מטען";
                 }
 
                 var safeImgSrc = sanitizePhotoDataUri(imgSrc);
@@ -13794,6 +13806,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
                 document.getElementById("imgViewerTarget").src = safeImgSrc;
                 document.getElementById("imgViewerTitle").innerText = title;
+                var footerEl = document.getElementById("imgViewerFooter");
+                if (footerEl) footerEl.style.display = showDeleteBtn ? "" : "none";
                 document.getElementById("imgViewerModal").style.display = "flex";
             }
 
@@ -13928,9 +13942,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     if (navigator.vibrate) navigator.vibrate(found ? [60, 40, 60] : 90);
                 } catch (eVib) {}
                 try {
-                    var AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (!AudioCtx) return;
-                    var ac = new AudioCtx();
+                    var ac = getSharedAudioCtx();
+                    if (!ac) return;
+                    if (ac.state === "suspended" && ac.resume) ac.resume();
                     var osc = ac.createOscillator();
                     var gain = ac.createGain();
                     osc.type = "sine";
@@ -13940,7 +13954,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     gain.connect(ac.destination);
                     osc.start();
                     setTimeout(function() {
-                        try { osc.stop(); ac.close(); } catch (eClose) {}
+                        try { osc.stop(); osc.disconnect(); gain.disconnect(); } catch (eClose) {}
                     }, 120);
                 } catch (eAud) {}
             }
@@ -14183,6 +14197,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     img.src = e.target.result;
                 };
                 reader.readAsDataURL(file);
+                input.value = "";
             }
 
             function handleWaybillBarcodeDetected(rawCode, formatName) {
@@ -14443,6 +14458,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                 });
                                 showToast("✅ השיתוף הושלם והפינוי סומן כנשלח!");
                             }).catch(function(err) {
+                                if (err && err.name === "AbortError") return;
                                 downloadBlob(zipBlob, zipFileName);
                                 persistCurrentEvac(true, function() {
                                     if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
@@ -14691,7 +14707,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                 text: "קובץ ביקורת פינוי " + cleanId + " בפורמט טקסט מאובטח"
                             }).then(function() {
                                 onExportDone("✅ קובץ ה-TXT שותף והפינוי סומן כנשלח!");
-                            }).catch(function() {
+                            }).catch(function(errTxtSh) {
+                                if (errTxtSh && errTxtSh.name === "AbortError") return;
                                 downloadBlob(txtBlob, fileName);
                                 onExportDone("✅ קובץ ה-TXT נשמר במכשיר והפינוי סומן כנשלח!");
                             });
@@ -14750,7 +14767,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                 if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
                             });
                             showToast("✅ קובץ הפינוי שותף וסומן כנשלח!");
-                        }).catch(function(){
+                        }).catch(function(errHtmlSh){
+                            if (errHtmlSh && errHtmlSh.name === "AbortError") return;
                             downloadBlob(bundleBlob, fileName);
                             persistCurrentEvac(true, function() {
                                 if (document.getElementById("viewSavedList").style.display === "block") renderSavedEvacsList();
@@ -15006,6 +15024,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     img.src = e.target.result;
                 };
                 reader.readAsDataURL(file);
+                input.value = "";
             }
 
             var sharedAudioCtx = null;
@@ -15412,7 +15431,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
             function openClosingPreviewZoom() {
                 if (!currentClosingDraftPhoto) return;
-                openImageViewer(currentClosingDraftPhoto, "טופס סגירת פינוי", null, null);
+                openImageViewer("closing", currentClosingDraftPhoto, "טופס סגירת פינוי", null);
             }
 
             function resetCurrentClosingDraft() {
@@ -15510,7 +15529,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             function viewSavedClosingPhoto(idx) {
                 var f = closingFormsState.forms[idx];
                 if (!f || !f.photo) return;
-                openImageViewer(f.photo, "טופס סגירה - משאית #" + (idx + 1), null, null);
+                openImageViewer("closing", f.photo, "טופס סגירה - משאית #" + (idx + 1), null);
             }
 
             function renderClosingFormsList() {
@@ -15667,13 +15686,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var txt = buildSafeClosingTxtContent(closingFormsState, includePhotos !== false);
                 var now = new Date();
                 var dStamp = now.getFullYear() + ("0" + (now.getMonth() + 1)).slice(-2) + ("0" + now.getDate()).slice(-2);
-                var evacTag = closingFormsState.linkedEvacId ? ("_EVAC" + closingFormsState.linkedEvacId) : "";
+                var cleanEvacIdCf = String(closingFormsState.linkedEvacId || "").replace(/[^0-9A-Za-z]/g, "");
+                var evacTag = cleanEvacIdCf ? ("_EVAC" + cleanEvacIdCf) : "";
                 var fileName = "EVAC_CLOSING" + evacTag + "_" + dStamp + ".txt";
                 var blob = new Blob(["\uFEFF" + txt], { type: "text/plain;charset=utf-8" });
 
                 if (navigator.share && navigator.canShare) {
                     try {
-                        var fileObj = new File([blob], fileName, { type: "text/plain" });
+                        var fileObj = new File([blob], fileName, { type: "text/plain;charset=utf-8" });
                         if (navigator.canShare({ files: [fileObj] })) {
                             navigator.share({
                                 files: [fileObj],
