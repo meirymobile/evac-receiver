@@ -1,5 +1,5 @@
 // Evacuations Mobile PWA Service Worker — Offline-First (Core + Lazy OCR Model Cache)
-const CORE_CACHE = "evac-pwa-core-v3.5.4";
+const CORE_CACHE = "evac-pwa-core-v3.5.6";
 const OCR_CACHE = "evac-pwa-ocr-v1.1";
 const CORE_ASSETS = [
     "./",

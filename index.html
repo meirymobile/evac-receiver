@@ -12858,11 +12858,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var keyEsc = escapeHtml(String(ev.storageKey).replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
                     var updStr = formatShortTime(ev.updatedAt);
 
+                    var isActCard = (ev.missionKind === "activity_mission" || String(ev.evacGuid || "").toUpperCase().indexOf("ACT-") === 0);
+                    var cardTitleTxt = isActCard
+                        ? ('📋 משימת שטח #' + escapeHtml(ev.activityId || ev.evacId || "-") + ' — ' + escapeHtml(ev.site || "כללי"))
+                        : ('פינוי #' + escapeHtml(ev.evacId || "-") + ' — ' + escapeHtml(ev.site || "כללי"));
+
                     html += '' +
                         '<div class="saved-evac-card' + (isSent ? ' sent' : '') + '">' +
                             '<div class="saved-card-head">' +
                                 '<div>' +
-                                    '<div class="saved-card-title">פינוי #' + escapeHtml(ev.evacId || "-") + ' — ' + escapeHtml(ev.site || "כללי") + '</div>' +
+                                    '<div class="saved-card-title">' + cardTitleTxt + '</div>' +
                                     '<div class="saved-card-meta">📅 ' + escapeHtml(ev.date || "-") +
                                         (ev.evacGuid ? (' • <span style="font-family:monospace;">' + escapeHtml(ev.evacGuid) + '</span>') : '') +
                                         (updStr ? (' • עודכן ' + escapeHtml(updStr)) : '') +
@@ -13400,12 +13405,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         parsedData.date = parts[3] || "";
                         parsedData.totalExceptions = parseInt(parts[4] || "0", 10);
                         parsedData.evacGuid = parts[5] || "";
+                        parsedData.missionKind = parts[6] || ((String(parsedData.evacGuid).toUpperCase().indexOf("ACT-") === 0) ? "activity_mission" : "");
+                        if (parsedData.missionKind === "activity_mission") {
+                            parsedData.activityId = parseInt(parsedData.evacId || String(parsedData.evacGuid).replace(/^ACT-/i, ""), 10) || 0;
+                        }
                     } else if (type === "T") {
                         if (isCompactV2) {
                             var tIdxKey = parts[1] || String(parsedData.topics.length);
                             currentTopic = {
                                 name: parts[2] || "סיווג חריג",
                                 instructions: parts[3] || "",
+                                missionId: parseInt(parts[4] || "0", 10) || 0,
+                                autoOpenProfileEvent: (parts[5] === "1" || String(parts[5] || "").toLowerCase() === "true"),
                                 isApproved: false,
                                 cargoes: []
                             };
@@ -13479,10 +13490,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 document.getElementById("viewResults").style.display = "block";
                 updateBottomNavActive("saved");
 
-                document.getElementById("resEvacTitle").innerText = "פינוי #" + (parsedData.evacId || "-");
+                var isActM = (parsedData.missionKind === "activity_mission" || String(parsedData.evacGuid || "").toUpperCase().indexOf("ACT-") === 0);
+                document.getElementById("resEvacTitle").innerText = isActM
+                    ? ("📋 משימת שטח — פעילות #" + (parsedData.activityId || parsedData.evacId || "-"))
+                    : ("פינוי #" + (parsedData.evacId || "-"));
                 document.getElementById("resSiteName").innerText = parsedData.site || "-";
                 document.getElementById("resEvacDate").innerText = parsedData.date || "-";
-                document.getElementById("resTotalBadge").innerText = parsedData.totalExceptions + " מטענים חריגים";
+                document.getElementById("resTotalBadge").innerText = parsedData.totalExceptions + (isActM ? " מטענים למשימה" : " מטענים חריגים");
 
                 var lblAuto = document.getElementById("lblResultsAutoSave");
                 if (lblAuto) {
@@ -14535,6 +14549,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var expAt = dd + "/" + mm + "/" + now.getFullYear() + " " + hh + ":" + mi;
 
                 lines.push("EVAC_AUDIT_FORMAT: 1");
+                if (data.missionKind) lines.push("MISSION_KIND: " + cleanSafeTxtField(data.missionKind));
+                if (data.activityId) lines.push("ACTIVITY_ID: " + cleanSafeTxtField(data.activityId));
+                if (data.siteCode) lines.push("SITE_CODE: " + cleanSafeTxtField(data.siteCode));
+                if (data.subject) lines.push("SUBJECT: " + cleanSafeTxtField(data.subject));
                 lines.push("EVAC_ID: " + cleanSafeTxtField(data.evacId || ""));
                 lines.push("EVAC_GUID: " + cleanSafeTxtField(data.evacGuid || ""));
                 lines.push("SITE: " + cleanSafeTxtField(data.site || ""));
@@ -14547,6 +14565,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var top = topics[t];
                     lines.push("BEGIN_TOPIC");
                     lines.push("NAME: " + cleanSafeTxtField(top.name || ""));
+                    if (top.missionId) lines.push("MISSION_ID: " + cleanSafeTxtField(top.missionId));
+                    if (top.autoOpenProfileEvent) lines.push("AUTO_OPEN_PROFILE: 1");
                     lines.push("APPROVED: " + (top.isApproved ? "1" : "0"));
                     var instr = cleanSafeTxtField(top.instructions || "");
                     if (instr) lines.push("INSTRUCTIONS: " + instr);
@@ -14676,10 +14696,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             else if (key === "NOTE") curItem.comment = val;
                         } else if (curTopic) {
                             if (key === "NAME") curTopic.name = val;
+                            else if (key === "MISSION_ID") curTopic.missionId = parseInt(val, 10) || 0;
+                            else if (key === "AUTO_OPEN_PROFILE") curTopic.autoOpenProfileEvent = (val === "1" || val.toLowerCase() === "true");
                             else if (key === "APPROVED") curTopic.isApproved = (val === "1" || val.toLowerCase() === "true");
                             else if (key === "INSTRUCTIONS") curTopic.instructions = val;
                         } else {
-                            if (key === "EVAC_ID") out.evacId = val;
+                            if (key === "MISSION_KIND") out.missionKind = val.toLowerCase();
+                            else if (key === "ACTIVITY_ID") out.activityId = parseInt(val, 10) || 0;
+                            else if (key === "SITE_CODE") out.siteCode = val;
+                            else if (key === "SUBJECT") out.subject = val;
+                            else if (key === "EVAC_ID") out.evacId = val;
                             else if (key === "EVAC_GUID") out.evacGuid = val;
                             else if (key === "SITE") out.site = val;
                             else if (key === "DATE") out.date = val;
@@ -14703,7 +14729,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 var now = new Date();
                 var stamp = now.getFullYear() + ("0" + (now.getMonth() + 1)).slice(-2) + ("0" + now.getDate()).slice(-2) + "_" + ("0" + now.getHours()).slice(-2) + ("0" + now.getMinutes()).slice(-2);
                 var cleanId = String(parsedData.evacId || "0").replace(/[^0-9A-Za-z]/g, "") || "0";
-                var fileName = "EVAC_AUDIT_" + cleanId + "_" + stamp + (withPhotos ? "" : "_TEXTONLY") + ".txt";
+                var isActExport = (parsedData.missionKind === "activity_mission" || String(parsedData.evacGuid || "").toUpperCase().indexOf("ACT-") === 0);
+                var filePrefix = isActExport ? "ACT_MISSION_" : "EVAC_AUDIT_";
+                var fileName = filePrefix + cleanId + "_" + stamp + (withPhotos ? "" : "_TEXTONLY") + ".txt";
 
                 // Always include UTF-8 BOM (\uFEFF) so Windows, Outlook, DLP gateways and IE11 HTA never misread Hebrew as Windows-1255/ANSI
                 var txtBlob = new Blob(["\uFEFF" + txtContent], { type: "text/plain;charset=utf-8" });
