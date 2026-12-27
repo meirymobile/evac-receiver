@@ -16219,12 +16219,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             records: []
                         };
                     } else if (p[0] === "F" && out) {
+                        var safeQrCid = String(p[1] || "").replace(/[^a-zA-Z0-9_-]/g, "").substring(0, 40) || ("c" + (out.columns.length + 1));
                         out.columns.push({
-                            id: p[1] || ("c" + (out.columns.length + 1)),
-                            type: p[2] || "text",
+                            id: safeQrCid,
+                            type: String(p[2] || "text").replace(/[^a-zA-Z0-9_-]/g, "") || "text",
                             label: p[3] || "",
                             ocrEnabled: p[4] === "1",
-                            ocrLang: p[5] || "none",
+                            ocrLang: String(p[5] || "none").replace(/[^a-zA-Z0-9_-]/g, "") || "none",
                             required: p[6] === "1"
                         });
                     }
@@ -16263,7 +16264,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     if (ln === "END_SCHEMA") { inSchema = false; continue; }
                     if (ln === "BEGIN_RECORD") { curRec = { rowIndex: out.records.length + 1, status: "OK", fields: {}, photos: {} }; continue; }
                     if (ln === "END_RECORD") { if (curRec) out.records.push(curRec); curRec = null; continue; }
-                    if (ln.indexOf("BEGIN_FIELD_PHOTO:") === 0) { inPhotoKey = ln.substring("BEGIN_FIELD_PHOTO:".length).trim(); pBuf = []; continue; }
+                    if (ln.indexOf("BEGIN_FIELD_PHOTO:") === 0) { inPhotoKey = ln.substring("BEGIN_FIELD_PHOTO:".length).replace(/[^a-zA-Z0-9_-]/g, "").substring(0, 64); pBuf = []; continue; }
                     if (ln === "END_FORM") break;
                     var cp = ln.indexOf(":");
                     if (cp === -1) continue;
@@ -16271,13 +16272,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var v = ln.substring(cp + 1).trim();
                     if (inSchema && k === "COL") {
                         var pts = v.split("|");
-                        out.columns.push({ id: pts[0] || ("c" + (out.columns.length + 1)), type: pts[1] || "text", label: pts[2] || "", ocrEnabled: pts[3] === "1", ocrLang: pts[4] || "none", required: pts[5] === "1" });
+                        var safeTxtCid = String(pts[0] || "").replace(/[^a-zA-Z0-9_-]/g, "").substring(0, 40) || ("c" + (out.columns.length + 1));
+                        out.columns.push({ id: safeTxtCid, type: String(pts[1] || "text").replace(/[^a-zA-Z0-9_-]/g, "") || "text", label: pts[2] || "", ocrEnabled: pts[3] === "1", ocrLang: String(pts[4] || "none").replace(/[^a-zA-Z0-9_-]/g, "") || "none", required: pts[5] === "1" });
                     } else if (curRec) {
                         if (k === "ROW_INDEX") curRec.rowIndex = parseInt(v, 10) || curRec.rowIndex;
                         else if (k === "ROW_STATUS") curRec.status = v.toUpperCase();
                         else if (k === "FIELD") {
                             var pi = v.indexOf("|");
-                            if (pi > 0) curRec.fields[v.substring(0, pi).trim()] = v.substring(pi + 1);
+                            if (pi > 0) {
+                                var safeFieldKey = v.substring(0, pi).replace(/[^a-zA-Z0-9_-]/g, "").substring(0, 64);
+                                if (safeFieldKey && safeFieldKey !== "__proto__" && safeFieldKey !== "constructor" && safeFieldKey !== "prototype") {
+                                    curRec.fields[safeFieldKey] = v.substring(pi + 1);
+                                }
+                            }
                         }
                     } else {
                         if (k === "ACTIVITY_ID") out.activityId = parseInt(v, 10) || 0;
