@@ -12082,6 +12082,46 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             shiftOnce = false;
                         }
                         if (curMode === "C") {
+                            if (v <= 99) text += (v < 10 ? "0" + v : "" + v);
+                            else if (v === 100) mode = "B";
+                            else if (v === 101) mode = "A";
+                            // 102 = FNC1 (skip)
+                        } else if (curMode === "B") {
+                            if (v <= 94) text += String.fromCharCode(v + 32);
+                            else if (v === 98) shiftOnce = true;
+                            else if (v === 99) mode = "C";
+                            else if (v === 101) mode = "A";
+                        } else {
+                            if (v <= 63) text += String.fromCharCode(v + 32);
+                            else if (v === 98) shiftOnce = true;
+                            else if (v === 99) mode = "C";
+                            else if (v === 100) mode = "B";
+                        }
+                    }
+                    text = text.trim();
+                    if (text.length >= 2) return { format: "code_128", value: text };
+                }
+                return null;
+            }
+
+            function classifyCode39Char(runs, offset) {
+                // 9 elements: pick top 3 as wide ('1'), bottom 6 as narrow ('0')
+                var vals = [];
+                for (var i = 0; i < 9; i++) vals.push({ idx: i, v: runs[offset + i] });
+                vals.sort(function(a, b) { return b.v - a.v; });
+                var minWide = vals[2].v;
+                var maxNarrow = vals[3].v;
+                if (maxNarrow <= 0 || minWide < maxNarrow * 1.28) return null;
+                if (vals[0].v > minWide * 2.4) return null;
+                var bits = ["0","0","0","0","0","0","0","0","0"];
+                bits[vals[0].idx] = "1";
+                bits[vals[1].idx] = "1";
+                bits[vals[2].idx] = "1";
+                return C39_MAP[bits.join("")] || null;
+            }
+
+            function decodeCode39Runs(runs, firstIsBlack) {
+                var startIdx = firstIsBlack ? 0 : 1;
                 for (var i = startIdx; i + 39 <= runs.length; i += 2) {
                     if (classifyCode39Char(runs, i) !== "*") continue;
                     var out = "";
