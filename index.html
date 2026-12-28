@@ -16310,8 +16310,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var img = new Image();
                     img.onerror = function () { cb(new Error("קובץ תמונה אינו תקין")); };
                     img.onload = function () {
-                        // High-res OCR canvas (max 1400px) with mild contrast boost for crisp text recognition
-                        var ocrMax = 1400;
+                        // High-res OCR canvas (max 1600px) with grayscale + hologram/guilloche contrast suppression
+                        var ocrMax = 1600;
                         var ow = img.width, oh = img.height;
                         if (ow > ocrMax || oh > ocrMax) {
                             if (ow >= oh) { oh = Math.round(oh * ocrMax / ow); ow = ocrMax; }
@@ -16321,6 +16321,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         ocrCanvas.width = ow; ocrCanvas.height = oh;
                         var oCtx = ocrCanvas.getContext("2d", { willReadFrequently: true });
                         oCtx.drawImage(img, 0, 0, ow, oh);
+                        try {
+                            var imgData = oCtx.getImageData(0, 0, ow, oh);
+                            var px = imgData.data;
+                            // Convert to crisp high-contrast luminance (fades pale guilloche/hologram lines while keeping dark text sharp)
+                            for (var p = 0; p < px.length; p += 4) {
+                                var lum = 0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2];
+                                var c = (lum - 128) * 1.48 + 142;
+                                if (c > 218) c = 255;
+                                else if (c < 0) c = 0;
+                                px[p] = px[p + 1] = px[p + 2] = c;
+                            }
+                            oCtx.putImageData(imgData, 0, 0);
+                        } catch (eEnh) {}
 
                         // Lightweight archival JPEG (max 880px, adaptive quality stepping down until <= maxBytesTarget)
                         var lim = maxDim || 880;
@@ -16361,51 +16374,133 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 return (sum % 10) === 0;
             }
 
-            // Israeli ID Card OCR Parser (Supports Blue Paper & Biometric Smart Israeli IDs)
+            // Israeli ID Card & Driving License OCR Parser (Supports Blue Paper ID, Biometric Smart ID & Israeli Driving License!)
             function parseIsraeliIdOcrText(rawText) {
                 var txt = String(rawText || "");
                 var lines = txt.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l.length > 0; });
-                var result = { idNumber: "", idValid: false, firstName: "", lastName: "", birthDate: "", rawText: txt };
+                var isDrivingLicense = /(?:רשיון\s*נהיגה|רישיון\s*נהיגה|DRIVING\s*LICEN[CS]E|4d\s*[.\-:\s]*I?D|\b4a\.|\b4b\.)/i.test(txt);
+                var result = {
+                    docKind: isDrivingLicense ? "driving_license" : "israeli_id",
+                    idNumber: "",
+                    idValid: false,
+                    firstName: "",
+                    lastName: "",
+                    birthDate: "",
+                    rawText: txt
+                };
 
-                // 1. Find Israeli ID number (check-digit verified first!)
-                var digitGroups = txt.match(/\b\d[\d\s\-]{6,11}\d\b/g) || [];
-                for (var i = 0; i < digitGroups.length; i++) {
-                    var dClean = digitGroups[i].replace(/\D/g, "");
-                    if (dClean.length >= 8 && dClean.length <= 9 && !/^05/.test(dClean)) {
-                        if (isValidIsraeliId(dClean)) {
-                            while (dClean.length < 9) dClean = "0" + dClean;
-                            result.idNumber = dClean;
+                function normalizeOcrDigits(s) {
+                    var map = { O: "0", o: "0", Q: "0", D: "0", I: "1", l: "1", "|": "1", S: "5", s: "5", B: "8", Z: "2" };
+                    return String(s || "").replace(/[OoQDIl|SsBZ]/g, function (ch) { return map[ch] || ch; }).replace(/\D/g, "");
+                }
+
+                // 1A. Driving License explicit 4d.ID anchor (highest priority on Israeli Driving License)
+                var dlIdMatch = txt.match(/4\s*[dD]\s*[.\-:\s]*(?:[I1l|][D0O])?\s*([0-9OoIl|Ss\s\-]{7,13})/);
+                if (dlIdMatch) {
+                    var dlDigits = normalizeOcrDigits(dlIdMatch[1]);
+                    if (dlDigits.length >= 8 && dlDigits.length <= 9 && !/^05/.test(dlDigits)) {
+                        var paddedDl = dlDigits;
+                        while (paddedDl.length < 9) paddedDl = "0" + paddedDl;
+                        if (isValidIsraeliId(paddedDl)) {
+                            result.idNumber = paddedDl;
                             result.idValid = true;
-                            break;
+                        } else if (!result.idNumber && paddedDl.length === 9) {
+                            result.idNumber = paddedDl;
+                            result.idValid = false;
+                        }
+                    }
+                }
+
+                // 1B. General check-digit verified Israeli ID number scan (handles ID attached to prefix like "ID012345678")
+                if (!result.idValid) {
+                    var digitGroups = txt.match(/\d[\d\s\-]{6,11}\d/g) || [];
+                    for (var i = 0; i < digitGroups.length; i++) {
+                        var dClean = digitGroups[i].replace(/\D/g, "");
+                        if (dClean.length >= 8 && dClean.length <= 9 && !/^05/.test(dClean)) {
+                            if (isValidIsraeliId(dClean)) {
+                                while (dClean.length < 9) dClean = "0" + dClean;
+                                result.idNumber = dClean;
+                                result.idValid = true;
+                                break;
+                            }
                         }
                     }
                 }
                 if (!result.idNumber) {
-                    var fallback9 = txt.match(/\b\d{9}\b/);
-                    if (fallback9) {
+                    var fallback9 = txt.match(/\d{9}/);
+                    if (fallback9 && !/^05/.test(fallback9[0])) {
                         result.idNumber = fallback9[0];
                         result.idValid = isValidIsraeliId(fallback9[0]);
                     }
                 }
 
-                // 2. Date of Birth (prefer years 1920..2015, avoiding issue/expiry 2016..2045)
-                var dateMatches = txt.match(/\b(\d{1,2})[./\-](\d{1,2})[./\-](\d{4})\b/g) || [];
-                for (var dm = 0; dm < dateMatches.length; dm++) {
-                    var dp = dateMatches[dm].split(/[./\-]/);
-                    var dd = parseInt(dp[0], 10), mm = parseInt(dp[1], 10), yy = parseInt(dp[2], 10);
-                    if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 1920 && yy <= 2016) {
-                        result.birthDate = ("0" + dd).slice(-2) + "/" + ("0" + mm).slice(-2) + "/" + yy;
-                        break;
+                // 2. Date of Birth: prioritize Driving License "3. DD.MM.YYYY" anchor, then general 1920..2016 date (skipping 4a./4b. issue/expiry)
+                var dlDobMatch = txt.match(/(?:^|\n|\s)3\s*[.,:\-]\s*(\d{1,2})\s*[./\-]\s*(\d{1,2})\s*[./\-]\s*(\d{4})/);
+                if (dlDobMatch) {
+                    var d3 = parseInt(dlDobMatch[1], 10), m3 = parseInt(dlDobMatch[2], 10), y3 = parseInt(dlDobMatch[3], 10);
+                    if (d3 >= 1 && d3 <= 31 && m3 >= 1 && m3 <= 12 && y3 >= 1920 && y3 <= 2016) {
+                        result.birthDate = ("0" + d3).slice(-2) + "/" + ("0" + m3).slice(-2) + "/" + y3;
+                    }
+                }
+                if (!result.birthDate) {
+                    var dateMatches = txt.match(/\b(\d{1,2})[./\-](\d{1,2})[./\-](\d{4})\b/g) || [];
+                    for (var dm = 0; dm < dateMatches.length; dm++) {
+                        var dp = dateMatches[dm].split(/[./\-]/);
+                        var dd = parseInt(dp[0], 10), mm = parseInt(dp[1], 10), yy = parseInt(dp[2], 10);
+                        if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 1920 && yy <= 2016) {
+                            result.birthDate = ("0" + dd).slice(-2) + "/" + ("0" + mm).slice(-2) + "/" + yy;
+                            break;
+                        }
                     }
                 }
 
-                // 3. Extract Hebrew Last Name & First Name near standard Israeli ID labels
+                // 3. Extract Hebrew / English Last Name & First Name
+                var HEADER_NOISE_RE = /(?:שם\s*ה?משפחה|המשפחה|משפחה|שם\s*ה?פרטי|הפרטי|פרטי|שם\s*האב|שם\s*האם|תעודת\s*זהות|רשיון\s*נהיגה|רישיון\s*נהיגה|מדינת\s*ישראל|SURNAME|GIVEN\s*NAME|DRIVING\s*LICEN[CS]E|STATE\s*OF\s*ISRAEL)/gi;
+
                 function cleanHebValue(val) {
                     return String(val || "")
-                        .replace(/(?:שם\s*ה?משפחה|המשפחה|משפחה|שם\s*ה?פרטי|הפרטי|פרטי|שם\s*האב|שם\s*האם|תעודת\s*זהות|מדינת\s*ישראל|SURNAME|GIVEN\s*NAME)/gi, "")
-                        .replace(/[:\-_.,0-9|\/\\()\[\]"'״׳]+/g, " ")
+                        .replace(HEADER_NOISE_RE, " ")
+                        .replace(/[^א-ת\s\-']/g, " ")
                         .replace(/\s+/g, " ").trim();
                 }
+
+                function cleanEngName(val) {
+                    return String(val || "")
+                        .replace(HEADER_NOISE_RE, " ")
+                        .replace(/[^A-Za-z\s\-']/g, " ")
+                        .replace(/\s+/g, " ").trim();
+                }
+
+                // 3A. Israeli Driving License numbered format:
+                //     Hebrew Surname (usually line right above "1.") + "1. ENGLISH_SURNAME"
+                //     Hebrew First Name (usually line right above "2.") + "2. ENGLISH_FIRSTNAME"
+                var hasNumberedFields = false;
+                for (var dlIdx = 0; dlIdx < lines.length; dlIdx++) {
+                    var dln = lines[dlIdx];
+                    var m1 = dln.match(/^1\s*[.,:\-]\s*(.*)$/);
+                    if (m1 && !result.lastName) {
+                        hasNumberedFields = true;
+                        var sameHeb1 = cleanHebValue(m1[1]);
+                        var prevHeb1 = (dlIdx > 0) ? cleanHebValue(lines[dlIdx - 1]) : "";
+                        var eng1 = cleanEngName(m1[1]);
+                        if (sameHeb1.length >= 2) result.lastName = sameHeb1;
+                        else if (prevHeb1.length >= 2) result.lastName = prevHeb1;
+                        else if (eng1.length >= 2) result.lastName = eng1;
+                    }
+                    var m2 = dln.match(/^2\s*[.,:\-]\s*(.*)$/);
+                    if (m2 && !result.firstName) {
+                        hasNumberedFields = true;
+                        var sameHeb2 = cleanHebValue(m2[1]);
+                        var prevHeb2 = (dlIdx > 0 && !/^1\s*[.,:\-]/.test(lines[dlIdx - 1])) ? cleanHebValue(lines[dlIdx - 1]) : "";
+                        var eng2 = cleanEngName(m2[1]);
+                        if (sameHeb2.length >= 2) result.firstName = sameHeb2;
+                        else if (prevHeb2.length >= 2) result.firstName = prevHeb2;
+                        else if (eng2.length >= 2) result.firstName = eng2;
+                    }
+                }
+                if (hasNumberedFields && !isDrivingLicense) result.docKind = "driving_license";
+
+                // 3B. Standard Israeli ID Card labeled format ("שם משפחה" / "שם פרטי")
                 for (var li = 0; li < lines.length; li++) {
                     var ln = lines[li];
                     if (!result.lastName && /(?:שם\s*ה?משפחה|משפחה|SURNAME)/i.test(ln)) {
@@ -16579,10 +16674,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                         html += '<div style="border:1.5px solid rgba(124,58,237,0.45); border-radius:12px; padding:12px; margin-bottom:12px; background:rgba(124,58,237,0.06);">' +
                             '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
-                                '<strong style="font-size:13.5px;">🪪 ' + escapeHtml(col.label || "סריקת תעודת זהות") + reqMark + '</strong>' +
+                                '<strong style="font-size:13.5px;">🪪 ' + escapeHtml(col.label || "סריקת ת.ז. / רישיון נהיגה") + reqMark + '</strong>' +
                                 '<label class="cf-ocr-btn-primary" style="padding:7px 12px; font-size:12.5px; margin:0; cursor:pointer;">' +
-                                    '📷 צלם ת.ז. (OCR)' +
-                                    '<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="App.onDynFieldOcrPhoto(\'' + escapeHtml(cid) + '\', \'israeli_id\', \'' + escapeHtml(col.ocrLang || "heb") + '\', this)">' +
+                                    '📷 צלם ת.ז. / רישיון (OCR)' +
+                                    '<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="App.onDynFieldOcrPhoto(\'' + escapeHtml(cid) + '\', \'israeli_id\', \'heb+eng\', this)">' +
                                 '</label>' +
                             '</div>' +
                             '<div class="cf-field-grid">' +
@@ -16709,8 +16804,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     dynDraftPhotos[colId + "_photo"] = lightUrl;
                     renderDynamicFormUI();
 
+                    var effectiveLang = (fieldType === "israeli_id") ? "heb+eng" : ocrLang;
                     var t0 = Date.now();
-                    runSmartFieldOcr(ocrCanvas, ocrLang, function (msg) {
+                    runSmartFieldOcr(ocrCanvas, effectiveLang, function (msg) {
                         setDfStatus("info", msg);
                     }).then(function (res) {
                         var sec = ((Date.now() - t0) / 1000).toFixed(1);
@@ -16721,10 +16817,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             if (parsedId.firstName) dynDraftFields[colId + "_first"] = parsedId.firstName;
                             if (parsedId.lastName) dynDraftFields[colId + "_last"] = parsedId.lastName;
                             if (parsedId.birthDate) dynDraftFields[colId + "_dob"] = parsedId.birthDate;
-                            setDfStatus(parsedId.idNumber ? "ok" : "warn",
+                            var docLabel = (parsedId.docKind === "driving_license") ? "רישיון נהיגה" : "תעודת זהות";
+                            var gotAny = !!(parsedId.idNumber || parsedId.firstName || parsedId.lastName || parsedId.birthDate);
+                            setDfStatus(parsedId.idNumber ? "ok" : (gotAny ? "info" : "warn"),
                                 parsedId.idNumber
-                                    ? ("✅ זוהתה ת.ז. " + parsedId.idNumber + " (" + sec + " שנ') — בדוק וערוך במידת הצורך")
-                                    : ("⚠️ צילום ת.ז. נשמר (" + sec + " שנ') — לא זוהתה ת.ז. ברורה, ניתן להקליד ידנית"));
+                                    ? ("✅ זוהה " + docLabel + " — ת.ז. " + parsedId.idNumber + " (" + sec + " שנ') — בדוק וערוך במידת הצורך")
+                                    : (gotAny
+                                        ? ("ℹ️ זוהו חלק מהפרטים מ" + docLabel + " (" + sec + " שנ') — אנא השלם/אמת ידנית")
+                                        : ("⚠️ לא זוהו פרטים באופן אוטומטי (" + sec + " שנ') — צלם באור טוב ללא השתקפות או הזן ידנית")));
                         } else if (ocrLang === "plate_il") {
                             var plate = extractIsraeliLicensePlate(rawTxt);
                             if (plate) dynDraftFields[colId] = plate;
