@@ -16310,8 +16310,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     var img = new Image();
                     img.onerror = function () { cb(new Error("קובץ תמונה אינו תקין")); };
                     img.onload = function () {
-                        // High-res OCR canvas (max 1600px) with grayscale + hologram/guilloche contrast suppression
-                        var ocrMax = 1600;
+                        // High-res OCR canvas (max 2000px) with Blue-channel security-wave suppression
+                        // (Blue/cyan guilloche & microtext on Israeli ID & Driving License fade to white while black text stays sharp!)
+                        var ocrMax = 2000;
                         var ow = img.width, oh = img.height;
                         if (ow > ocrMax || oh > ocrMax) {
                             if (ow >= oh) { oh = Math.round(oh * ocrMax / ow); ow = ocrMax; }
@@ -16324,19 +16325,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         try {
                             var imgData = oCtx.getImageData(0, 0, ow, oh);
                             var px = imgData.data;
-                            // Gentle adaptive grayscale contrast (preserves thin Hebrew strokes while softening pale guilloche lines)
+                            // Measure luminance bounds strictly on the central 60% (where the card sits, ignoring table margins!)
+                            var x0 = Math.floor(ow * 0.2), x1 = Math.floor(ow * 0.8);
+                            var y0 = Math.floor(oh * 0.2), y1 = Math.floor(oh * 0.8);
                             var minL = 255, maxL = 0;
-                            for (var p0 = 0; p0 < px.length; p0 += 16) {
-                                var l0 = 0.299 * px[p0] + 0.587 * px[p0 + 1] + 0.114 * px[p0 + 2];
-                                if (l0 < minL) minL = l0;
-                                if (l0 > maxL) maxL = l0;
+                            for (var sy = y0; sy < y1; sy += 3) {
+                                for (var sx = x0; sx < x1; sx += 3) {
+                                    var pi = (sy * ow + sx) * 4;
+                                    var bl = 0.10 * px[pi] + 0.25 * px[pi + 1] + 0.65 * px[pi + 2];
+                                    if (bl < minL) minL = bl;
+                                    if (bl > maxL) maxL = bl;
+                                }
                             }
-                            var span = Math.max(40, maxL - minL);
+                            var span = Math.max(45, maxL - minL);
                             for (var p = 0; p < px.length; p += 4) {
-                                var lum = 0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2];
+                                // Blue-weighted luminance fades cyan/blue guilloche lines to white while keeping black ink dark
+                                var lum = 0.10 * px[p] + 0.25 * px[p + 1] + 0.65 * px[p + 2];
                                 var norm = ((lum - minL) * 255) / span;
-                                var c = (norm - 128) * 1.25 + 132;
-                                if (c > 235) c = 255;
+                                var c = (norm - 122) * 1.38 + 138;
+                                if (c > 222) c = 255;
                                 else if (c < 0) c = 0;
                                 px[p] = px[p + 1] = px[p + 2] = c;
                             }
@@ -16419,10 +16426,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                 }
 
-                // 1B. General check-digit verified Israeli ID number scan (handles ID attached to prefix like "ID012345678")
+                // 1B. Biometric ID explicit "מספר הזהות" anchor (handles wide 1-7-1 spacing: "X  XXXXXXX  X")
                 if (!result.idValid) {
-                    var digitGroups = txt.match(/\d[\d\s\-]{6,11}\d/g) || [];
+                    var bioIdMatch = txt.match(/מספר\s*ה?זהות[^\n\r\d]{0,25}([0-9OoIl|Ss\s.\-]{8,17})/);
+                    if (bioIdMatch) {
+                        var bioD = normalizeOcrDigits(bioIdMatch[1]);
+                        if (bioD.length >= 8 && bioD.length <= 9 && !/^05/.test(bioD)) {
+                            while (bioD.length < 9) bioD = "0" + bioD;
+                            if (isValidIsraeliId(bioD)) {
+                                result.idNumber = bioD;
+                                result.idValid = true;
+                            }
+                        }
+                    }
+                }
+
+                // 1C. General check-digit verified Israeli ID number scan (handles "X  XXXXXXX  X", "X-XXXXXXX-X", and "ID012345678")
+                if (!result.idValid) {
+                    var digitGroups = txt.match(/\d[\d\s.\-]{7,15}\d/g) || [];
                     for (var i = 0; i < digitGroups.length; i++) {
+                        // Skip calendar dates like DD.MM.YYYY
+                        if (/^\d{1,2}[./\-]\d{1,2}[./\-]\d{4}$/.test(digitGroups[i].trim())) continue;
                         var dClean = digitGroups[i].replace(/\D/g, "");
                         if (dClean.length >= 8 && dClean.length <= 9 && !/^05/.test(dClean)) {
                             if (isValidIsraeliId(dClean)) {
@@ -16463,7 +16487,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
 
                 // 3. Extract Last Name & First Name — Hebrew priority, English fallback!
-                var HEADER_NOISE_RE = /(?:שם\s*ה?משפחה|המשפחה|משפחה|שם\s*ה?פרטי|הפרטי|פרטי|שם\s*האב|שם\s*האם|תעודת\s*זהות|רשיון\s*נהיגה|רישיון\s*נהיגה|רשיון|רישיון|נהיגה|מדינת\s*ישראל|מדינת|SURNAME|GIVEN\s*NAME|DRIVING\s*LICEN[CS]E|DRIVING|LICEN[CS]E|STATE\s*OF\s*ISRAEL|STATE\s*OF|ISRAEL|רשאי\s*לנהוג|חייב\s*להרכיב|משקפיים|עדשות\s*מגע|בישראל|בדרגה)/gi;
+                var HEADER_NOISE_RE = /(?:ה?שם\s*ה?משפחה|המשפחה|משפחה|ה?שם\s*ה?פרטי|הפרטי|פרטי|שם\s*האב|שם\s*האם|תאריך\s*ה?לידה|תאריך\s*ה?נפקה|מספר\s*ה?זהות|בתוקף\s*עד|משרד\s*הפנים|תעודת\s*זהות|רשיון\s*נהיגה|רישיון\s*נהיגה|רשיון|רישיון|נהיגה|מדינת\s*ישראל|מדינת|SURNAME|GIVEN\s*NAME|DRIVING\s*LICEN[CS]E|DRIVING|LICEN[CS]E|STATE\s*OF\s*ISRAEL|STATE\s*OF|ISRAEL|רשאי\s*לנהוג|חייב\s*להרכיב|משקפיים|עדשות\s*מגע|בישראל|בדרגה)/gi;
                 var HEB_DATE_NOISE_RE = /(?:תש[א-ת]["״׳']?[א-ת]?|באדר|בניסן|באייר|בסיון|בתמוז|באב|באלול|בתשרי|בחשון|בכסלו|בטבת|בשבט)/;
 
                 function cleanHebValue(val) {
@@ -16567,23 +16591,26 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                 }
 
-                // 3C. Tier 3: Standard Israeli ID Card labeled format ("שם משפחה" / "שם פרטי" / "SURNAME" / "GIVEN NAME")
+                // 3C. Tier 3: Standard & Biometric Israeli ID Card labeled format ("שם המשפחה" / "השם הפרטי")
+                // CRITICAL FOR BIOMETRIC IDs: Label lines contain Arabic alongside Hebrew ("שם המשפחה اسم العائلة"),
+                // so Tesseract heb+eng may produce Hebrew-looking noise on the label line itself while the REAL name is ALWAYS on the NEXT line!
+                function isIdLabelLine(s) {
+                    return /(?:ה?שם\s*ה?משפחה|ה?שם\s*ה?פרטי|תאריך\s*ה?לידה|תאריך\s*ה?נפקה|מספר\s*ה?זהות|בתוקף\s*עד|SURNAME|GIVEN\s*NAME)/i.test(String(s || ""));
+                }
                 for (var li = 0; li < lines.length; li++) {
                     var ln = lines[li];
-                    if (!result.lastName && /(?:שם\s*ה?משפחה|משפחה|SURNAME)/i.test(ln)) {
-                        var v1 = cleanHebValue(ln) || cleanEngName(ln);
-                        if (v1.length >= 2) result.lastName = v1;
-                        else if (li + 1 < lines.length) {
-                            var v1n = cleanHebValue(lines[li + 1]) || cleanEngName(lines[li + 1]);
-                            if (v1n.length >= 2) result.lastName = v1n;
-                        }
-                    } else if (!result.firstName && /(?:שם\s*ה?פרטי|פרטי|GIVEN\s*NAME)/i.test(ln)) {
-                        var v2 = cleanHebValue(ln) || cleanEngName(ln);
-                        if (v2.length >= 2) result.firstName = v2;
-                        else if (li + 1 < lines.length) {
-                            var v2n = cleanHebValue(lines[li + 1]) || cleanEngName(lines[li + 1]);
-                            if (v2n.length >= 2) result.firstName = v2n;
-                        }
+                    if (!result.lastName && /(?:ה?שם\s*ה?משפחה|משפחה|SURNAME)/i.test(ln)) {
+                        var next1 = (li + 1 < lines.length && !isIdLabelLine(lines[li + 1]) && !isHeaderOrFooterLine(lines[li + 1]))
+                            ? (cleanHebValue(lines[li + 1]) || cleanEngName(lines[li + 1])) : "";
+                        var same1 = cleanHebValue(ln) || cleanEngName(ln);
+                        if (next1.length >= 2) result.lastName = next1;
+                        else if (same1.length >= 2) result.lastName = same1;
+                    } else if (!result.firstName && /(?:ה?שם\s*ה?פרטי|פרטי|GIVEN\s*NAME)/i.test(ln)) {
+                        var next2 = (li + 1 < lines.length && !isIdLabelLine(lines[li + 1]) && !isHeaderOrFooterLine(lines[li + 1]))
+                            ? (cleanHebValue(lines[li + 1]) || cleanEngName(lines[li + 1])) : "";
+                        var same2 = cleanHebValue(ln) || cleanEngName(ln);
+                        if (next2.length >= 2) result.firstName = next2;
+                        else if (same2.length >= 2) result.firstName = same2;
                     }
                 }
                 return result;
@@ -16747,6 +16774,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                     '<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="App.onDynFieldOcrPhoto(\'' + escapeHtml(cid) + '\', \'israeli_id\', \'heb+eng\', this)">' +
                                 '</label>' +
                             '</div>' +
+                            '<div style="font-size:11px; color:var(--text-secondary); margin-bottom:8px;">💡 טיפ לדיוק מרבי: צלם קרוב לרוחב הכרטיס (ת.ז. ביומטרית / רישיון נהיגה) ללא שוליים מיותרים וללא השתקפות.</div>' +
                             '<div class="cf-field-grid">' +
                                 '<div class="cf-field-full">' +
                                     '<label class="cf-label"><span>מספר ת.ז.</span><span id="dfIdBadge_' + escapeHtml(cid) + '">' + idCheckBadge + '</span></label>' +
