@@ -16324,11 +16324,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         try {
                             var imgData = oCtx.getImageData(0, 0, ow, oh);
                             var px = imgData.data;
-                            // Convert to crisp high-contrast luminance (fades pale guilloche/hologram lines while keeping dark text sharp)
+                            // Gentle adaptive grayscale contrast (preserves thin Hebrew strokes while softening pale guilloche lines)
+                            var minL = 255, maxL = 0;
+                            for (var p0 = 0; p0 < px.length; p0 += 16) {
+                                var l0 = 0.299 * px[p0] + 0.587 * px[p0 + 1] + 0.114 * px[p0 + 2];
+                                if (l0 < minL) minL = l0;
+                                if (l0 > maxL) maxL = l0;
+                            }
+                            var span = Math.max(40, maxL - minL);
                             for (var p = 0; p < px.length; p += 4) {
                                 var lum = 0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2];
-                                var c = (lum - 128) * 1.48 + 142;
-                                if (c > 218) c = 255;
+                                var norm = ((lum - minL) * 255) / span;
+                                var c = (norm - 128) * 1.25 + 132;
+                                if (c > 235) c = 255;
                                 else if (c < 0) c = 0;
                                 px[p] = px[p + 1] = px[p + 2] = c;
                             }
@@ -16454,67 +16462,126 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                 }
 
-                // 3. Extract Hebrew / English Last Name & First Name
-                var HEADER_NOISE_RE = /(?:שם\s*ה?משפחה|המשפחה|משפחה|שם\s*ה?פרטי|הפרטי|פרטי|שם\s*האב|שם\s*האם|תעודת\s*זהות|רשיון\s*נהיגה|רישיון\s*נהיגה|מדינת\s*ישראל|SURNAME|GIVEN\s*NAME|DRIVING\s*LICEN[CS]E|STATE\s*OF\s*ISRAEL)/gi;
+                // 3. Extract Last Name & First Name — Hebrew priority, English fallback!
+                var HEADER_NOISE_RE = /(?:שם\s*ה?משפחה|המשפחה|משפחה|שם\s*ה?פרטי|הפרטי|פרטי|שם\s*האב|שם\s*האם|תעודת\s*זהות|רשיון\s*נהיגה|רישיון\s*נהיגה|רשיון|רישיון|נהיגה|מדינת\s*ישראל|מדינת|SURNAME|GIVEN\s*NAME|DRIVING\s*LICEN[CS]E|DRIVING|LICEN[CS]E|STATE\s*OF\s*ISRAEL|STATE\s*OF|ISRAEL|רשאי\s*לנהוג|חייב\s*להרכיב|משקפיים|עדשות\s*מגע|בישראל|בדרגה)/gi;
+                var HEB_DATE_NOISE_RE = /(?:תש[א-ת]["״׳']?[א-ת]?|באדר|בניסן|באייר|בסיון|בתמוז|באב|באלול|בתשרי|בחשון|בכסלו|בטבת|בשבט)/;
 
                 function cleanHebValue(val) {
-                    return String(val || "")
+                    if (HEB_DATE_NOISE_RE.test(String(val || ""))) return "";
+                    var s = String(val || "")
                         .replace(HEADER_NOISE_RE, " ")
                         .replace(/[^א-ת\s\-']/g, " ")
                         .replace(/\s+/g, " ").trim();
+                    // Drop isolated 1-letter OCR speckles
+                    var words = s.split(" ").filter(function (w) { return w.replace(/[^א-ת]/g, "").length >= 2; });
+                    return words.join(" ").trim();
                 }
 
                 function cleanEngName(val) {
-                    return String(val || "")
+                    var s = String(val || "")
                         .replace(HEADER_NOISE_RE, " ")
+                        .replace(/\b(?:ID|IL|B|4a|4b|4d)\b/gi, " ")
                         .replace(/[^A-Za-z\s\-']/g, " ")
                         .replace(/\s+/g, " ").trim();
+                    var words = s.split(" ").filter(function (w) { return w.replace(/[^A-Za-z]/g, "").length >= 2; });
+                    return words.join(" ").trim();
                 }
 
-                // 3A. Israeli Driving License numbered format:
-                //     Hebrew Surname (usually line right above "1.") + "1. ENGLISH_SURNAME"
-                //     Hebrew First Name (usually line right above "2.") + "2. ENGLISH_FIRSTNAME"
-                var hasNumberedFields = false;
-                for (var dlIdx = 0; dlIdx < lines.length; dlIdx++) {
+                function isHeaderOrFooterLine(ln) {
+                    if (/^\s*(?:4[abd]?|5|8)\s*[.,:\-]/i.test(ln)) return true;
+                    if (/(?:DRIVING|LICEN[CS]E|STATE\s*OF|רשיון|רישיון|מדינת\s*ישראל|רשאי|חייב|משקפיים|עדשות)/i.test(ln)) return true;
+                    if (/\b\d{1,2}[./\-]\d{1,2}[./\-]\d{4}\b/.test(ln)) return true;
+                    if (/\b\d{7,9}\b/.test(ln)) return true;
+                    return false;
+                }
+
+                // Locate header end & DOB ("3." or first date) boundary for Driving License name zone
+                var headerEndIdx = -1;
+                var dobLineIdx = lines.length;
+                for (var bi = 0; bi < lines.length; bi++) {
+                    if (/(?:DRIVING|LICEN[CS]E|STATE\s*OF|מדינת\s*ישראל|רשיון\s*נהיגה|רישיון\s*נהיגה)/i.test(lines[bi]) && bi <= 4) {
+                        headerEndIdx = bi;
+                    }
+                    if (dobLineIdx === lines.length && bi > headerEndIdx &&
+                        (/(?:^|\s)3\s*[.,:\-]\s*\d{1,2}/.test(lines[bi]) || /\b\d{1,2}[./\-]\d{1,2}[./\-](?:19|20)\d{2}\b/.test(lines[bi]))) {
+                        dobLineIdx = bi;
+                    }
+                }
+
+                // 3A. Tier 1: Flexible numbered Driving License anchors ("1.", ".1", "1 ", "2.", ".2", "2 ")
+                var idx1 = -1, idx2 = -1;
+                var searchEnd = Math.min(lines.length, dobLineIdx);
+                for (var dlIdx = Math.max(0, headerEndIdx + 1); dlIdx < searchEnd; dlIdx++) {
                     var dln = lines[dlIdx];
-                    var m1 = dln.match(/^1\s*[.,:\-]\s*(.*)$/);
-                    if (m1 && !result.lastName) {
-                        hasNumberedFields = true;
-                        var sameHeb1 = cleanHebValue(m1[1]);
-                        var prevHeb1 = (dlIdx > 0) ? cleanHebValue(lines[dlIdx - 1]) : "";
-                        var eng1 = cleanEngName(m1[1]);
-                        if (sameHeb1.length >= 2) result.lastName = sameHeb1;
-                        else if (prevHeb1.length >= 2) result.lastName = prevHeb1;
-                        else if (eng1.length >= 2) result.lastName = eng1;
-                    }
-                    var m2 = dln.match(/^2\s*[.,:\-]\s*(.*)$/);
-                    if (m2 && !result.firstName) {
-                        hasNumberedFields = true;
-                        var sameHeb2 = cleanHebValue(m2[1]);
-                        var prevHeb2 = (dlIdx > 0 && !/^1\s*[.,:\-]/.test(lines[dlIdx - 1])) ? cleanHebValue(lines[dlIdx - 1]) : "";
-                        var eng2 = cleanEngName(m2[1]);
-                        if (sameHeb2.length >= 2) result.firstName = sameHeb2;
-                        else if (prevHeb2.length >= 2) result.firstName = prevHeb2;
-                        else if (eng2.length >= 2) result.firstName = eng2;
+                    if (idx1 === -1 && (/(?:^|\s)[1Il|]\s*[.,:\-](?:\s|$)/.test(dln) || /(?:^|\s)[.,:\-]1(?:\s|$)/.test(dln) || /^\s*1\s+[A-Za-zא-ת]{2,}/.test(dln))) {
+                        idx1 = dlIdx;
+                    } else if (idx2 === -1 && (/(?:^|\s)2\s*[.,:\-](?:\s|$)/.test(dln) || /(?:^|\s)[.,:\-]2(?:\s|$)/.test(dln) || /^\s*2\s+[A-Za-zא-ת]{2,}/.test(dln))) {
+                        idx2 = dlIdx;
                     }
                 }
-                if (hasNumberedFields && !isDrivingLicense) result.docKind = "driving_license";
 
-                // 3B. Standard Israeli ID Card labeled format ("שם משפחה" / "שם פרטי")
+                if (idx1 !== -1) {
+                    result.docKind = "driving_license";
+                    var sameH1 = cleanHebValue(lines[idx1]);
+                    var prevH1 = (idx1 > headerEndIdx + 1) ? cleanHebValue(lines[idx1 - 1]) : "";
+                    var nextH1 = (idx1 + 1 < searchEnd && idx1 + 1 !== idx2 && !cleanEngName(lines[idx1 + 1])) ? cleanHebValue(lines[idx1 + 1]) : "";
+                    var eng1 = cleanEngName(lines[idx1]);
+                    result.lastName = sameH1 || prevH1 || nextH1 || eng1 || "";
+                }
+                if (idx2 !== -1) {
+                    result.docKind = "driving_license";
+                    var sameH2 = cleanHebValue(lines[idx2]);
+                    var prevH2 = (idx2 > Math.max(headerEndIdx + 1, idx1 + 1)) ? cleanHebValue(lines[idx2 - 1]) : "";
+                    if (prevH2 && prevH2 === result.lastName) prevH2 = "";
+                    var eng2 = cleanEngName(lines[idx2]);
+                    result.firstName = sameH2 || prevH2 || eng2 || "";
+                }
+
+                // 3B. Tier 2: Positional Driving License name-zone fallback (works even if Tesseract drops "1." / "2." completely!)
+                if ((isDrivingLicense || result.docKind === "driving_license") && (!result.lastName || !result.firstName)) {
+                    var hebCandidates = [];
+                    var engCandidates = [];
+                    for (var zi = Math.max(0, headerEndIdx + 1); zi < searchEnd; zi++) {
+                        var zln = lines[zi];
+                        if (isHeaderOrFooterLine(zln)) continue;
+                        var zh = cleanHebValue(zln);
+                        if (zh.length >= 2 && hebCandidates.indexOf(zh) === -1) hebCandidates.push(zh);
+                        var ze = cleanEngName(zln);
+                        if (ze.length >= 2 && engCandidates.indexOf(ze) === -1) engCandidates.push(ze);
+                    }
+                    // Hebrew first, English fallback!
+                    if (!result.lastName) {
+                        result.lastName = hebCandidates[0] || engCandidates[0] || "";
+                    }
+                    if (!result.firstName) {
+                        var secondHeb = "";
+                        for (var hi = 0; hi < hebCandidates.length; hi++) {
+                            if (hebCandidates[hi] !== result.lastName) { secondHeb = hebCandidates[hi]; break; }
+                        }
+                        var secondEng = "";
+                        for (var ei = 0; ei < engCandidates.length; ei++) {
+                            if (engCandidates[ei] !== result.lastName) { secondEng = engCandidates[ei]; break; }
+                        }
+                        // If lastName is Hebrew and we have 1+ remaining Hebrew candidates -> use Hebrew; else English fallback
+                        result.firstName = secondHeb || (engCandidates.length >= 2 ? engCandidates[1] : secondEng) || "";
+                    }
+                }
+
+                // 3C. Tier 3: Standard Israeli ID Card labeled format ("שם משפחה" / "שם פרטי" / "SURNAME" / "GIVEN NAME")
                 for (var li = 0; li < lines.length; li++) {
                     var ln = lines[li];
                     if (!result.lastName && /(?:שם\s*ה?משפחה|משפחה|SURNAME)/i.test(ln)) {
-                        var v1 = cleanHebValue(ln);
+                        var v1 = cleanHebValue(ln) || cleanEngName(ln);
                         if (v1.length >= 2) result.lastName = v1;
                         else if (li + 1 < lines.length) {
-                            var v1n = cleanHebValue(lines[li + 1]);
+                            var v1n = cleanHebValue(lines[li + 1]) || cleanEngName(lines[li + 1]);
                             if (v1n.length >= 2) result.lastName = v1n;
                         }
                     } else if (!result.firstName && /(?:שם\s*ה?פרטי|פרטי|GIVEN\s*NAME)/i.test(ln)) {
-                        var v2 = cleanHebValue(ln);
+                        var v2 = cleanHebValue(ln) || cleanEngName(ln);
                         if (v2.length >= 2) result.firstName = v2;
                         else if (li + 1 < lines.length) {
-                            var v2n = cleanHebValue(lines[li + 1]);
+                            var v2n = cleanHebValue(lines[li + 1]) || cleanEngName(lines[li + 1]);
                             if (v2n.length >= 2) result.firstName = v2n;
                         }
                     }
@@ -16819,12 +16886,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             if (parsedId.birthDate) dynDraftFields[colId + "_dob"] = parsedId.birthDate;
                             var docLabel = (parsedId.docKind === "driving_license") ? "רישיון נהיגה" : "תעודת זהות";
                             var gotAny = !!(parsedId.idNumber || parsedId.firstName || parsedId.lastName || parsedId.birthDate);
+                            var gotParts = [];
+                            if (parsedId.idNumber) gotParts.push("ת.ז.");
+                            if (parsedId.firstName) gotParts.push("שם פרטי");
+                            if (parsedId.lastName) gotParts.push("שם משפחה");
+                            if (parsedId.birthDate) gotParts.push("ת.לידה");
                             setDfStatus(parsedId.idNumber ? "ok" : (gotAny ? "info" : "warn"),
-                                parsedId.idNumber
-                                    ? ("✅ זוהה " + docLabel + " — ת.ז. " + parsedId.idNumber + " (" + sec + " שנ') — בדוק וערוך במידת הצורך")
-                                    : (gotAny
-                                        ? ("ℹ️ זוהו חלק מהפרטים מ" + docLabel + " (" + sec + " שנ') — אנא השלם/אמת ידנית")
-                                        : ("⚠️ לא זוהו פרטים באופן אוטומטי (" + sec + " שנ') — צלם באור טוב ללא השתקפות או הזן ידנית")));
+                                gotAny
+                                    ? ("✅ זוהה " + docLabel + " (" + gotParts.join(" • ") + ") ב-" + sec + " שנ' — בדוק וערוך במידת הצורך")
+                                    : ("⚠️ לא זוהו פרטים באופן אוטומטי (" + sec + " שנ') — צלם באור טוב ללא השתקפות או הזן ידנית"));
                         } else if (ocrLang === "plate_il") {
                             var plate = extractIsraeliLicensePlate(rawTxt);
                             if (plate) dynDraftFields[colId] = plate;
