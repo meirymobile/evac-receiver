@@ -903,6 +903,9 @@
             padding: 16px;
             backdrop-filter: blur(4px);
         }
+        .app-modal-overlay.open {
+            display: flex;
+        }
         .app-modal-sheet {
             background: var(--bg-card);
             border: 1px solid var(--border-main);
@@ -1776,7 +1779,7 @@
     </div>
 
     <!-- Modal: Live Zero-Retention Camera OCR Scanner (No Photo Saved Anywhere!) -->
-    <div id="modalLiveOcrScanner" class="app-modal-overlay" onclick="App.closeLiveOcrScanner()">
+    <div id="modalLiveOcrScanner" class="app-modal-overlay" style="z-index: 1200;" onclick="App.closeLiveOcrScanner()">
         <div class="app-modal-sheet" onclick="event.stopPropagation()">
             <div class="app-modal-header">
                 <div class="app-modal-title" id="liveOcrModalTitle">🪪 סריקת OCR חיה (ללא שמירת תמונה)</div>
@@ -17039,7 +17042,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 liveOcrState.passCount = 0;
                 stopLiveOcrStreamOnly();
                 var modal = document.getElementById("modalLiveOcrScanner");
-                if (modal) modal.className = "app-modal-overlay";
+                if (modal) {
+                    modal.className = "app-modal-overlay";
+                    modal.style.display = "none";
+                }
             }
 
             if (typeof document !== "undefined" && document.addEventListener) {
@@ -17059,6 +17065,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
 
             function openLiveOcrScanner(colId, fieldType, ocrLang, label) {
+                try { stopCamera(); } catch (eSc) {}
+                try { stopWaybillScanner(); } catch (eSw) {}
                 closeLiveOcrScanner();
                 var modal = document.getElementById("modalLiveOcrScanner");
                 if (!modal) return;
@@ -17093,6 +17101,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
 
                 modal.className = "app-modal-overlay open";
+                modal.style.display = "flex";
                 startLiveOcrCamera();
             }
 
