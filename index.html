@@ -641,6 +641,31 @@
             position: relative;
             overflow: hidden;
         }
+        .live-ocr-reticle-id {
+            width: 88%;
+            height: 60%;
+            max-height: none;
+            border-color: rgba(167, 139, 250, 0.95);
+        }
+        .live-ocr-reticle-plate {
+            width: 88%;
+            height: 30%;
+            max-height: 110px;
+            border-color: rgba(250, 204, 21, 0.95);
+        }
+        .live-ocr-privacy-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(16, 185, 129, 0.14);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 11px;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
         .wb-laser-line {
             position: absolute;
             left: 4%;
@@ -1746,6 +1771,40 @@
             </div>
             <div class="app-modal-footer">
                 <button type="button" class="btn-ctrl" onclick="App.closeWaybillScanner()">סגור</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Live Zero-Retention Camera OCR Scanner (No Photo Saved Anywhere!) -->
+    <div id="modalLiveOcrScanner" class="app-modal-overlay" onclick="App.closeLiveOcrScanner()">
+        <div class="app-modal-sheet" onclick="event.stopPropagation()">
+            <div class="app-modal-header">
+                <div class="app-modal-title" id="liveOcrModalTitle">🪪 סריקת OCR חיה (ללא שמירת תמונה)</div>
+                <button type="button" class="app-modal-close" onclick="App.closeLiveOcrScanner()">&times;</button>
+            </div>
+            <div class="app-modal-body">
+                <div style="text-align:center;">
+                    <span class="live-ocr-privacy-pill">🔒 מצב פרטיות מלא: פענוח חי בזיכרון (RAM) בלבד — אף תמונה לא נשמרת</span>
+                </div>
+                <div class="wb-scanner-viewport" style="aspect-ratio: 4 / 3;">
+                    <video id="liveOcrVideo" playsinline autoplay muted></video>
+                    <div id="liveOcrEngineBadge" class="wb-engine-pill">📡 מאתחל מצלמה חיה...</div>
+                    <div class="wb-reticle-overlay">
+                        <div id="liveOcrReticleBox" class="wb-reticle-box live-ocr-reticle-id">
+                            <div class="wb-laser-line"></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="liveOcrHint" class="wb-scan-hint">כוון את התעודה לתוך המסגרת ללא השתקפות — הזיהוי פועל אוטומטית בלי לשמור תמונה</div>
+                <div class="wb-scan-controls">
+                    <button type="button" id="btnLiveOcrSnap" class="btn-primary-action" style="padding:8px 14px; font-size:13px;" onclick="App.triggerLiveOcrSingleFrame()">🔍 סרוק פריים כעת</button>
+                    <button type="button" id="btnLiveOcrAuto" class="btn-ctrl" onclick="App.toggleLiveOcrAuto()">⚡ אוטומטי: פעיל</button>
+                    <button type="button" id="btnLiveOcrTorch" class="btn-ctrl" style="display:none;" onclick="App.toggleLiveOcrTorch()">⚡ פנס</button>
+                    <button type="button" class="btn-ctrl" onclick="App.switchLiveOcrCamera()">🔄 מצלמה</button>
+                </div>
+            </div>
+            <div class="app-modal-footer">
+                <button type="button" class="btn-ctrl" onclick="App.closeLiveOcrScanner()">סגור</button>
             </div>
         </div>
     </div>
@@ -16807,14 +16866,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             : '';
 
                         html += '<div style="border:1.5px solid rgba(124,58,237,0.45); border-radius:12px; padding:12px; margin-bottom:12px; background:rgba(124,58,237,0.06);">' +
-                            '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+                            '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">' +
                                 '<strong style="font-size:13.5px;">🪪 ' + escapeHtml(col.label || "סריקת ת.ז. / רישיון נהיגה") + reqMark + '</strong>' +
-                                '<label class="cf-ocr-btn-primary" style="padding:7px 12px; font-size:12.5px; margin:0; cursor:pointer;">' +
-                                    '📷 צלם ת.ז. / רישיון (OCR)' +
-                                    '<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="App.onDynFieldOcrPhoto(\'' + escapeHtml(cid) + '\', \'israeli_id\', \'heb+eng\', this)">' +
-                                '</label>' +
+                                '<div style="display:flex; gap:6px; align-items:center;">' +
+                                    '<button type="button" class="cf-ocr-btn-primary" style="padding:7px 12px; font-size:12.5px; margin:0; cursor:pointer;" onclick="App.openLiveOcrScanner(\'' + escapeHtml(cid) + '\', \'israeli_id\', \'heb+eng\', \'' + escapeHtml(col.label || "סריקת ת.ז. / רישיון") + '\')">' +
+                                        '📡 סריקה חיה (ללא תמונה)' +
+                                    '</button>' +
+                                '</div>' +
                             '</div>' +
-                            '<div style="font-size:11px; color:var(--text-secondary); margin-bottom:8px;">💡 טיפ לדיוק מרבי: צלם קרוב לרוחב הכרטיס (ת.ז. ביומטרית / רישיון נהיגה) ללא שוליים מיותרים וללא השתקפות.</div>' +
+                            '<div style="font-size:11px; color:var(--text-secondary); margin-bottom:8px;">🔒 סריקת OCR חיה ישירות מהמצלמה בזיכרון בלבד — <strong>ללא צילום וללא שמירת תמונה</strong> בגלריה או בקובץ.</div>' +
                             '<div class="cf-field-grid">' +
                                 '<div class="cf-field-full">' +
                                     '<label class="cf-label"><span>מספר ת.ז.</span><span id="dfIdBadge_' + escapeHtml(cid) + '">' + idCheckBadge + '</span></label>' +
@@ -16863,7 +16923,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     } else if (col.type === "notes") {
                         var nVal = dynDraftFields[cid] || "";
                         var ocrBtnN = (col.ocrEnabled && col.ocrLang && col.ocrLang !== "none")
-                            ? '<label class="cf-ocr-btn-secondary" style="padding:4px 9px; font-size:11px; cursor:pointer; margin:0;">📷 OCR ' + escapeHtml(ocrLabels[col.ocrLang] || col.ocrLang) + '<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="App.onDynFieldOcrPhoto(\'' + escapeHtml(cid) + '\', \'notes\', \'' + escapeHtml(col.ocrLang) + '\', this)"></label>'
+                            ? '<button type="button" class="cf-ocr-btn-secondary" style="padding:4px 9px; font-size:11px; cursor:pointer; margin:0;" onclick="App.openLiveOcrScanner(\'' + escapeHtml(cid) + '\', \'notes\', \'' + escapeHtml(col.ocrLang) + '\', \'' + escapeHtml(col.label || "הערות") + '\')">📡 סריקה חיה (' + escapeHtml(ocrLabels[col.ocrLang] || col.ocrLang) + ')</button>'
                             : '';
                         html += '<div style="margin-bottom:12px;">' +
                             '<label class="cf-label"><span>' + escapeHtml(col.label || "הערות") + reqMark + '</span>' + ocrBtnN + '</label>' +
@@ -16875,7 +16935,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         var isNum = (col.type === "number");
                         var isPlate = (col.ocrLang === "plate_il");
                         var ocrBtn = (col.ocrEnabled && col.ocrLang && col.ocrLang !== "none")
-                            ? '<label class="cf-ocr-btn-primary" style="padding:8px 11px; font-size:12px; cursor:pointer; margin:0; white-space:nowrap;">📷 ' + (isPlate ? 'סרוק לוחית' : ('OCR ' + escapeHtml(ocrLabels[col.ocrLang] || col.ocrLang))) + '<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="App.onDynFieldOcrPhoto(\'' + escapeHtml(cid) + '\', \'' + escapeHtml(col.type) + '\', \'' + escapeHtml(col.ocrLang) + '\', this)"></label>'
+                            ? '<button type="button" class="cf-ocr-btn-primary" style="padding:8px 11px; font-size:12px; cursor:pointer; margin:0; white-space:nowrap;" onclick="App.openLiveOcrScanner(\'' + escapeHtml(cid) + '\', \'' + escapeHtml(col.type) + '\', \'' + escapeHtml(col.ocrLang) + '\', \'' + escapeHtml(col.label || "שדה") + '\')">📡 ' + (isPlate ? 'סרוק לוחית חי' : ('סריקה חיה ' + escapeHtml(ocrLabels[col.ocrLang] || col.ocrLang))) + '</button>'
                             : '';
                         var plateWrapStyle = isPlate
                             ? 'background:#fef08a; color:#0f172a; font-family:monospace; font-weight:900; font-size:16px; letter-spacing:1.2px; text-align:center; border:2px solid #ca8a04;'
@@ -16929,21 +16989,391 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 });
             }
 
+            // =========================================================================
+            // ZERO-RETENTION LIVE CAMERA OCR SCANNER (RAM-ONLY — NO PHOTO SAVED!)
+            // =========================================================================
+            var liveOcrState = {
+                active: false,
+                busy: false,
+                autoMode: true,
+                colId: "",
+                fieldType: "",
+                ocrLang: "heb+eng",
+                label: "",
+                stream: null,
+                timer: null,
+                facingMode: "environment",
+                torchOn: false,
+                passCount: 0,
+                bestAcc: null
+            };
+
+            function wipeCanvasMemory(cvs) {
+                if (!cvs) return;
+                try {
+                    var ctx = cvs.getContext("2d");
+                    if (ctx && cvs.width > 0 && cvs.height > 0) ctx.clearRect(0, 0, cvs.width, cvs.height);
+                    cvs.width = 0;
+                    cvs.height = 0;
+                } catch (eW) {}
+            }
+
+            function stopLiveOcrStreamOnly() {
+                if (liveOcrState.timer) { clearTimeout(liveOcrState.timer); liveOcrState.timer = null; }
+                if (liveOcrState.stream) {
+                    try {
+                        var trks = liveOcrState.stream.getTracks();
+                        for (var i = 0; i < trks.length; i++) trks[i].stop();
+                    } catch (eTr) {}
+                    liveOcrState.stream = null;
+                }
+                liveOcrState.torchOn = false;
+                var vid = document.getElementById("liveOcrVideo");
+                if (vid) { try { vid.srcObject = null; } catch (eV) {} }
+            }
+
+            function closeLiveOcrScanner() {
+                liveOcrState.active = false;
+                liveOcrState.busy = false;
+                liveOcrState.bestAcc = null; // Zero PII retention in RAM
+                liveOcrState.passCount = 0;
+                stopLiveOcrStreamOnly();
+                var modal = document.getElementById("modalLiveOcrScanner");
+                if (modal) modal.className = "app-modal-overlay";
+            }
+
+            if (typeof document !== "undefined" && document.addEventListener) {
+                document.addEventListener("visibilitychange", function () {
+                    if (document.hidden && liveOcrState.active) closeLiveOcrScanner();
+                });
+            }
+
+            function setLiveOcrBadge(txt) {
+                var el = document.getElementById("liveOcrEngineBadge");
+                if (el) el.innerText = txt;
+            }
+
+            function setLiveOcrHint(txt) {
+                var el = document.getElementById("liveOcrHint");
+                if (el) el.innerText = txt;
+            }
+
+            function openLiveOcrScanner(colId, fieldType, ocrLang, label) {
+                closeLiveOcrScanner();
+                var modal = document.getElementById("modalLiveOcrScanner");
+                if (!modal) return;
+
+                liveOcrState.active = true;
+                liveOcrState.busy = false;
+                liveOcrState.autoMode = true;
+                liveOcrState.colId = String(colId || "");
+                liveOcrState.fieldType = String(fieldType || "text");
+                liveOcrState.ocrLang = (fieldType === "israeli_id") ? "heb+eng" : String(ocrLang || "eng");
+                liveOcrState.label = String(label || "");
+                liveOcrState.passCount = 0;
+                liveOcrState.bestAcc = { idNumber: "", idValid: false, firstName: "", lastName: "", birthDate: "", docKind: "israeli_id" };
+
+                var titleEl = document.getElementById("liveOcrModalTitle");
+                var retBox = document.getElementById("liveOcrReticleBox");
+                var btnAuto = document.getElementById("btnLiveOcrAuto");
+                if (btnAuto) btnAuto.innerText = "⚡ אוטומטי: פעיל";
+
+                if (fieldType === "israeli_id") {
+                    if (titleEl) titleEl.innerText = "🪪 סריקה חיה — ת.ז. / רישיון נהיגה (ללא תמונה)";
+                    if (retBox) retBox.className = "wb-reticle-box live-ocr-reticle-id";
+                    setLiveOcrHint("מקם את תעודת הזהות או רישיון הנהיגה בתוך המסגרת ללא השתקפות — הזיהוי יתבצע אוטומטית בלי לשמור תמונה");
+                } else if (ocrLang === "plate_il") {
+                    if (titleEl) titleEl.innerText = "🚗 סריקה חיה — לוחית רישוי (ללא תמונה)";
+                    if (retBox) retBox.className = "wb-reticle-box live-ocr-reticle-plate";
+                    setLiveOcrHint("כוון את לוחית הרישוי לתוך המסגרת הצהובה — הזיהוי ייעצר אוטומטית ברגע שייקלט מספר רכב");
+                } else {
+                    if (titleEl) titleEl.innerText = "📡 סריקת OCR חיה — " + (label || "טקסט") + " (ללא תמונה)";
+                    if (retBox) retBox.className = "wb-reticle-box";
+                    setLiveOcrHint("כוון את הטקסט למסגרת והמתן לזיהוי אוטומטי (או לחץ 'סרוק פריים כעת')");
+                }
+
+                modal.className = "app-modal-overlay open";
+                startLiveOcrCamera();
+            }
+
+            function startLiveOcrCamera() {
+                stopLiveOcrStreamOnly();
+                var vid = document.getElementById("liveOcrVideo");
+                var btnTorch = document.getElementById("btnLiveOcrTorch");
+                if (btnTorch) btnTorch.style.display = "none";
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    setLiveOcrBadge("⚠️ דפדפן ללא גישה למצלמה חיה");
+                    setLiveOcrHint("בדפדפן זה אין גישה לזרם מצלמה חי — ניתן להזין ידנית בשדות או לפתוח דרך HTTPS.");
+                    return;
+                }
+                setLiveOcrBadge("📡 מפעיל מצלמה חיה (ללא שמירה)...");
+
+                var constraints = {
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: liveOcrState.facingMode },
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    }
+                };
+                navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
+                    if (!liveOcrState.active) {
+                        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e0) {}
+                        return;
+                    }
+                    liveOcrState.stream = stream;
+                    if (vid) {
+                        vid.srcObject = stream;
+                        try { vid.play(); } catch (eP) {}
+                    }
+                    try {
+                        var vTrack = stream.getVideoTracks()[0];
+                        if (vTrack && vTrack.getCapabilities) {
+                            var caps = vTrack.getCapabilities();
+                            if (caps && caps.torch && btnTorch) {
+                                btnTorch.style.display = "inline-flex";
+                                btnTorch.innerText = "⚡ פנס";
+                            }
+                        }
+                    } catch (eCap) {}
+                    setLiveOcrBadge("🟢 מצלמה חיה פעילה — ממתין לפוקוס...");
+                    if (liveOcrState.autoMode) {
+                        liveOcrState.timer = setTimeout(function () { runLiveOcrCaptureCycle(false); }, 1000);
+                    }
+                }).catch(function (err) {
+                    setLiveOcrBadge("⚠️ שגיאת גישה למצלמה");
+                    setLiveOcrHint("לא ניתן לפתוח מצלמה חיה (" + (err && err.message ? err.message : "הרשאה נדחתה") + "). אשר הרשאת מצלמה או הזן ידנית.");
+                });
+            }
+
+            function toggleLiveOcrTorch() {
+                if (!liveOcrState.stream) return;
+                try {
+                    var vTrack = liveOcrState.stream.getVideoTracks()[0];
+                    if (!vTrack || !vTrack.applyConstraints) return;
+                    liveOcrState.torchOn = !liveOcrState.torchOn;
+                    vTrack.applyConstraints({ advanced: [{ torch: liveOcrState.torchOn }] }).then(function () {
+                        var b = document.getElementById("btnLiveOcrTorch");
+                        if (b) b.innerText = liveOcrState.torchOn ? "🔦 כבה פנס" : "⚡ פנס";
+                    }).catch(function () { liveOcrState.torchOn = false; });
+                } catch (eT) {}
+            }
+
+            function switchLiveOcrCamera() {
+                liveOcrState.facingMode = (liveOcrState.facingMode === "environment") ? "user" : "environment";
+                startLiveOcrCamera();
+            }
+
+            function toggleLiveOcrAuto() {
+                liveOcrState.autoMode = !liveOcrState.autoMode;
+                var b = document.getElementById("btnLiveOcrAuto");
+                if (b) b.innerText = liveOcrState.autoMode ? "⚡ אוטומטי: פעיל" : "⏸️ אוטומטי: כבוי";
+                if (liveOcrState.autoMode && liveOcrState.active && !liveOcrState.busy) {
+                    liveOcrState.timer = setTimeout(function () { runLiveOcrCaptureCycle(false); }, 600);
+                } else if (!liveOcrState.autoMode && liveOcrState.timer) {
+                    clearTimeout(liveOcrState.timer);
+                    liveOcrState.timer = null;
+                }
+            }
+
+            function triggerLiveOcrSingleFrame() {
+                if (!liveOcrState.active) return;
+                if (liveOcrState.busy) { showToast("⏳ מפענח פריים נוכחי..."); return; }
+                if (liveOcrState.timer) { clearTimeout(liveOcrState.timer); liveOcrState.timer = null; }
+                runLiveOcrCaptureCycle(true);
+            }
+
+            // Captures ONLY the reticle crop from live <video> into an ephemeral RAM canvas (NEVER stored!)
+            function captureReticleCropToEphemeralCanvas(videoEl, fieldType, ocrLang) {
+                if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) return null;
+                var vw = videoEl.videoWidth;
+                var vh = videoEl.videoHeight;
+                var cropWFrac = 0.88;
+                var cropHFrac = (fieldType === "israeli_id") ? 0.62 : ((ocrLang === "plate_il") ? 0.34 : 0.48);
+                var sx = Math.max(0, Math.round(vw * (1 - cropWFrac) / 2));
+                var sy = Math.max(0, Math.round(vh * (1 - cropHFrac) / 2));
+                var sw = Math.min(vw - sx, Math.round(vw * cropWFrac));
+                var sh = Math.min(vh - sy, Math.round(vh * cropHFrac));
+                if (sw < 40 || sh < 20) return null;
+
+                var targetW = Math.min(1400, Math.max(900, sw));
+                var targetH = Math.round(sh * (targetW / sw));
+                var cvs = document.createElement("canvas");
+                cvs.width = targetW;
+                cvs.height = targetH;
+                var ctx = cvs.getContext("2d");
+                ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+                // Subtle contrast stretch on grayscale for sharp OCR (same proven pipeline, strictly ephemeral in RAM)
+                try {
+                    var imgData = ctx.getImageData(0, 0, targetW, targetH);
+                    var d = imgData.data;
+                    for (var i = 0; i < d.length; i += 4) {
+                        var g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                        var c = Math.max(0, Math.min(255, Math.round((g - 128) * 1.32 + 128)));
+                        d[i] = c; d[i + 1] = c; d[i + 2] = c;
+                    }
+                    ctx.putImageData(imgData, 0, 0);
+                } catch (eEnh) {}
+                return cvs;
+            }
+
+            function runLiveOcrCaptureCycle(isManualSnap) {
+                if (!liveOcrState.active || liveOcrState.busy) return;
+                var vid = document.getElementById("liveOcrVideo");
+                if (!vid || !vid.videoWidth || vid.readyState < 2) {
+                    if (liveOcrState.autoMode && liveOcrState.active) {
+                        liveOcrState.timer = setTimeout(function () { runLiveOcrCaptureCycle(false); }, 500);
+                    }
+                    return;
+                }
+
+                var cvs = captureReticleCropToEphemeralCanvas(vid, liveOcrState.fieldType, liveOcrState.ocrLang);
+                if (!cvs) {
+                    if (liveOcrState.autoMode && liveOcrState.active) {
+                        liveOcrState.timer = setTimeout(function () { runLiveOcrCaptureCycle(false); }, 600);
+                    }
+                    return;
+                }
+
+                liveOcrState.busy = true;
+                liveOcrState.passCount++;
+                var curColId = liveOcrState.colId;
+                var curFieldType = liveOcrState.fieldType;
+                var curLang = liveOcrState.ocrLang;
+                var t0 = Date.now();
+                setLiveOcrBadge("🔍 מפענח חי (ניסיון #" + liveOcrState.passCount + ")...");
+
+                runSmartFieldOcr(cvs, curLang, function (msg) {
+                    if (liveOcrState.active) setLiveOcrBadge(msg);
+                }).then(function (res) {
+                    // IMMEDIATELY wipe ephemeral canvas from RAM before anything else!
+                    wipeCanvasMemory(cvs);
+                    cvs = null;
+                    liveOcrState.busy = false;
+                    if (!liveOcrState.active) return;
+
+                    var sec = ((Date.now() - t0) / 1000).toFixed(1);
+                    var rawTxt = (res && res.text) ? res.text.trim() : "";
+                    var done = false;
+
+                    if (curFieldType === "israeli_id") {
+                        var parsedId = parseIsraeliIdOcrText(rawTxt);
+                        var acc = liveOcrState.bestAcc || { idNumber: "", idValid: false, firstName: "", lastName: "", birthDate: "", docKind: "israeli_id" };
+                        if (parsedId.idNumber && (!acc.idValid || parsedId.idValid)) {
+                            acc.idNumber = parsedId.idNumber;
+                            acc.idValid = !!parsedId.idValid;
+                        }
+                        if (parsedId.firstName && !acc.firstName) acc.firstName = parsedId.firstName;
+                        if (parsedId.lastName && !acc.lastName) acc.lastName = parsedId.lastName;
+                        if (parsedId.birthDate && !acc.birthDate) acc.birthDate = parsedId.birthDate;
+                        if (parsedId.docKind) acc.docKind = parsedId.docKind;
+                        liveOcrState.bestAcc = acc;
+
+                        var hasName = !!(acc.firstName || acc.lastName);
+                        var hasAnyIdField = !!(acc.idNumber || hasName || acc.birthDate);
+                        // Auto-complete immediately when valid ID + name/DOB found, OR after 2 passes with valid ID, OR on manual snap with any hit
+                        if ((acc.idValid && (hasName || acc.birthDate || liveOcrState.passCount >= 2)) || (isManualSnap && hasAnyIdField)) {
+                            if (acc.idNumber) dynDraftFields[curColId + "_id"] = acc.idNumber;
+                            if (acc.firstName) dynDraftFields[curColId + "_first"] = acc.firstName;
+                            if (acc.lastName) dynDraftFields[curColId + "_last"] = acc.lastName;
+                            if (acc.birthDate) dynDraftFields[curColId + "_dob"] = acc.birthDate;
+                            delete dynDraftPhotos[curColId + "_photo"]; // Strictly ZERO photo retained!
+                            var docLbl = (acc.docKind === "driving_license") ? "רישיון נהיגה" : "תעודת זהות";
+                            var gotP = [];
+                            if (acc.idNumber) gotP.push("ת.ז.");
+                            if (acc.firstName) gotP.push("שם פרטי");
+                            if (acc.lastName) gotP.push("שם משפחה");
+                            if (acc.birthDate) gotP.push("ת.לידה");
+                            playScanBeep(true);
+                            closeLiveOcrScanner();
+                            setDfStatus("ok", "✅ זוהה בשידור חי (" + docLbl + ": " + gotP.join(" • ") + ") ב-" + sec + " שנ' — 🔒 ללא שמירת תמונה");
+                            renderDynamicFormUI();
+                            done = true;
+                        } else if (hasAnyIdField) {
+                            var partial = [];
+                            if (acc.idNumber) partial.push("ת.ז." + (acc.idValid ? " ✓" : ""));
+                            if (acc.firstName) partial.push("שם פרטי ✓");
+                            if (acc.lastName) partial.push("שם משפחה ✓");
+                            setLiveOcrBadge("⏳ נקלט חלקית (" + partial.join(" • ") + ") — מייצב...");
+                            setLiveOcrHint("נשאר יציב לרגע נוסף להשלמת כל השדות, או לחץ 'סרוק פריים כעת' לסיום.");
+                        } else {
+                            setLiveOcrBadge("🔄 לא זוהה עדיין — החזק יציב מול האור");
+                        }
+                    } else if (curLang === "plate_il") {
+                        var plate = extractIsraeliLicensePlate(rawTxt);
+                        if (plate) {
+                            dynDraftFields[curColId] = plate;
+                            delete dynDraftPhotos[curColId + "_photo"];
+                            playScanBeep(true);
+                            closeLiveOcrScanner();
+                            setDfStatus("ok", "✅ זוהתה לוחית רישוי בשידור חי: " + plate + " (" + sec + " שנ') — 🔒 ללא שמירת תמונה");
+                            renderDynamicFormUI();
+                            done = true;
+                        } else {
+                            setLiveOcrBadge("🔄 מחפש לוחית רישוי (" + sec + " שנ')...");
+                        }
+                    } else if (curLang === "num") {
+                        var numOnly = rawTxt.replace(/[^\d.,\-]/g, "");
+                        if (numOnly && numOnly.length >= 2) {
+                            dynDraftFields[curColId] = numOnly;
+                            delete dynDraftPhotos[curColId + "_photo"];
+                            playScanBeep(true);
+                            closeLiveOcrScanner();
+                            setDfStatus("ok", "✅ זוהו ספרות בשידור חי (" + sec + " שנ') — 🔒 ללא שמירת תמונה");
+                            renderDynamicFormUI();
+                            done = true;
+                        } else {
+                            setLiveOcrBadge("🔄 מחפש ספרות (" + sec + " שנ')...");
+                        }
+                    } else {
+                        var cleanTxt = rawTxt.replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
+                        if (cleanTxt && cleanTxt.length >= 2) {
+                            dynDraftFields[curColId] = cleanTxt;
+                            delete dynDraftPhotos[curColId + "_photo"];
+                            playScanBeep(true);
+                            closeLiveOcrScanner();
+                            setDfStatus("ok", "✅ זיהוי OCR חי הושלם (" + sec + " שנ') — 🔒 ללא שמירת תמונה");
+                            renderDynamicFormUI();
+                            done = true;
+                        } else {
+                            setLiveOcrBadge("🔄 מחפש טקסט (" + sec + " שנ')...");
+                        }
+                    }
+
+                    if (!done && liveOcrState.active && liveOcrState.autoMode) {
+                        liveOcrState.timer = setTimeout(function () { runLiveOcrCaptureCycle(false); }, 650);
+                    }
+                }).catch(function (eLive) {
+                    wipeCanvasMemory(cvs);
+                    cvs = null;
+                    liveOcrState.busy = false;
+                    if (!liveOcrState.active) return;
+                    setLiveOcrBadge("⚠️ שגיאת OCR זמנית — נסה שוב");
+                    if (liveOcrState.autoMode) {
+                        liveOcrState.timer = setTimeout(function () { runLiveOcrCaptureCycle(false); }, 1400);
+                    }
+                });
+            }
+
+            // Legacy file-based OCR fallback — ALSO strictly Zero Photo Retention (never stores ID/OCR image!)
             function onDynFieldOcrPhoto(colId, fieldType, ocrLang, input) {
                 if (!input || !input.files || !input.files[0]) return;
                 var file = input.files[0];
                 input.value = "";
-                setDfStatus("info", "⏳ מכין תמונה דחוסה ומפעיל זיהוי OCR (" + ocrLang + ")...");
-                compressPhotoLightForTransfer(file, 880, 78000, function (err, ocrCanvas, lightUrl) {
+                setDfStatus("info", "⏳ מפעיל זיהוי OCR בזיכרון בלבד (ללא שמירת תמונה)...");
+                compressPhotoLightForTransfer(file, 880, 78000, function (err, ocrCanvas) {
                     if (err) { setDfStatus("warn", "שגיאה בטעינת התמונה: " + err.message); return; }
-                    dynDraftPhotos[colId + "_photo"] = lightUrl;
-                    renderDynamicFormUI();
+                    // Strictly ZERO photo storage for OCR fields (never write to dynDraftPhotos!)
+                    delete dynDraftPhotos[colId + "_photo"];
 
                     var effectiveLang = (fieldType === "israeli_id") ? "heb+eng" : ocrLang;
                     var t0 = Date.now();
                     runSmartFieldOcr(ocrCanvas, effectiveLang, function (msg) {
                         setDfStatus("info", msg);
                     }).then(function (res) {
+                        wipeCanvasMemory(ocrCanvas);
                         var sec = ((Date.now() - t0) / 1000).toFixed(1);
                         var rawTxt = (res && res.text) ? res.text.trim() : "";
                         if (fieldType === "israeli_id") {
@@ -16961,26 +17391,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             if (parsedId.birthDate) gotParts.push("ת.לידה");
                             setDfStatus(parsedId.idNumber ? "ok" : (gotAny ? "info" : "warn"),
                                 gotAny
-                                    ? ("✅ זוהה " + docLabel + " (" + gotParts.join(" • ") + ") ב-" + sec + " שנ' — בדוק וערוך במידת הצורך")
-                                    : ("⚠️ לא זוהו פרטים באופן אוטומטי (" + sec + " שנ') — צלם באור טוב ללא השתקפות או הזן ידנית"));
+                                    ? ("✅ זוהה " + docLabel + " (" + gotParts.join(" • ") + ") ב-" + sec + " שנ' — 🔒 ללא שמירת תמונה")
+                                    : ("⚠️ לא זוהו פרטים באופן אוטומטי (" + sec + " שנ') — נסה שוב או הזן ידנית"));
                         } else if (ocrLang === "plate_il") {
                             var plate = extractIsraeliLicensePlate(rawTxt);
                             if (plate) dynDraftFields[colId] = plate;
                             setDfStatus(plate ? "ok" : "warn",
-                                plate ? ("✅ זוהתה לוחית רישוי: " + plate + " (" + sec + " שנ') — ניתן לערוך")
-                                      : ("⚠️ התמונה נשמרה — לא זוהתה לוחית ברורה, הקלד ידנית"));
+                                plate ? ("✅ זוהתה לוחית רישוי: " + plate + " (" + sec + " שנ') — 🔒 ללא שמירת תמונה")
+                                      : ("⚠️ לא זוהתה לוחית ברורה, הקלד ידנית"));
                         } else if (ocrLang === "num") {
                             var numOnly = rawTxt.replace(/[^\d.,\-]/g, "");
                             if (numOnly) dynDraftFields[colId] = numOnly;
-                            setDfStatus(numOnly ? "ok" : "warn", numOnly ? ("✅ זוהו ספרות (" + sec + " שנ') — ניתן לערוך") : "⚠️ לא זוהו ספרות, הקלד ידנית");
+                            setDfStatus(numOnly ? "ok" : "warn", numOnly ? ("✅ זוהו ספרות (" + sec + " שנ') — 🔒 ללא שמירת תמונה") : "⚠️ לא זוהו ספרות, הקלד ידנית");
                         } else {
                             var cleanTxt = rawTxt.replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
                             if (cleanTxt) dynDraftFields[colId] = cleanTxt;
-                            setDfStatus(cleanTxt ? "ok" : "warn", cleanTxt ? ("✅ זיהוי OCR (" + (res.engine || ocrLang) + ") הושלם ב-" + sec + " שנ' — ניתן לערוך") : "⚠️ לא זוהה טקסט ברור, ניתן להקליד ידנית");
+                            setDfStatus(cleanTxt ? "ok" : "warn", cleanTxt ? ("✅ זיהוי OCR (" + (res.engine || ocrLang) + ") הושלם ב-" + sec + " שנ' — 🔒 ללא שמירת תמונה") : "⚠️ לא זוהה טקסט ברור, ניתן להקליד ידנית");
                         }
                         renderDynamicFormUI();
                     }).catch(function (eOcr) {
-                        setDfStatus("warn", "⚠️ התמונה הדחוסה נשמרה, אך ה-OCR לא זמין כרגע (" + (eOcr.message || "") + ") — ניתן להזין ולערוך ידנית.");
+                        wipeCanvasMemory(ocrCanvas);
+                        setDfStatus("warn", "⚠️ ה-OCR לא זמין כרגע (" + (eOcr.message || "") + ") — ניתן להזין ולערוך ידנית.");
                         renderDynamicFormUI();
                     });
                 });
@@ -17260,6 +17691,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 clearDynDraftPhoto: clearDynDraftPhoto,
                 onDynFieldPhotoOnly: onDynFieldPhotoOnly,
                 onDynFieldOcrPhoto: onDynFieldOcrPhoto,
+                openLiveOcrScanner: openLiveOcrScanner,
+                closeLiveOcrScanner: closeLiveOcrScanner,
+                triggerLiveOcrSingleFrame: triggerLiveOcrSingleFrame,
+                toggleLiveOcrAuto: toggleLiveOcrAuto,
+                toggleLiveOcrTorch: toggleLiveOcrTorch,
+                switchLiveOcrCamera: switchLiveOcrCamera,
                 resetCurrentDynDraft: resetCurrentDynDraft,
                 saveCurrentDynRecord: saveCurrentDynRecord,
                 editDynRecord: editDynRecord,
